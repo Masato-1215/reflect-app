@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>再会帳</title>
+<meta name="theme-color" content="#eef0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="再会帳">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<script src="marked.min.js"></script>
+</body>
+</html>
+<script src="vault.js"></script>
+</body>
+</html>
+<style>
+/* Layout: one narrow reading column, sticky date header, fixed five-tab bar at the bottom (thumb reach). */
+:root{
+  --bg:#eef0ec; --surface:#fbfcf9; --ink:#1c2226; --muted:#5d676d; --line:#d5dad4;
+  --accent:#2f4f86; --accent-soft:#dfe6f2; --late:#b4412f; --late-soft:#f6e1dc; --soon:#8a6413; --soon-soft:#f3ead3;
+  --mine:#3c6b52; --mine-soft:#dcebe2;
+  --serif:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  --sans:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --tabh:62px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181b; --surface:#1c2125; --ink:#e7eae6; --muted:#9aa4a9; --line:#2f363b;
+  --accent:#93acdf; --accent-soft:#25304a; --late:#ec8a76; --late-soft:#3d2520; --soon:#dcb35c; --soon-soft:#3a3120;
+  --mine:#8fc6a6; --mine-soft:#20352a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181b; --surface:#1c2125; --ink:#e7eae6; --muted:#9aa4a9; --line:#2f363b;
+  --accent:#93acdf; --accent-soft:#25304a; --late:#ec8a76; --late-soft:#3d2520; --soon:#dcb35c; --soon-soft:#3a3120;
+  --mine:#8fc6a6; --mine-soft:#20352a; color-scheme:dark}
+html,body{background:var(--bg)}
+body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 calc(var(--tabh) + 32px + env(safe-area-inset-bottom,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+header.top h1{font-family:var(--serif);font-size:21px;font-weight:700;margin:0;letter-spacing:.04em;text-wrap:balance}
+header.top .date{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lede{color:var(--muted);font-size:13px;margin:14px 0 4px}
+main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
+.eyebrow{font-size:11.5px;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:10px}
+.sec-h h2{font-size:15px;margin:0;font-weight:700;letter-spacing:.06em}
+.sec-h .n{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* 再会 cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .kind{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;letter-spacing:.06em;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.chip.mine{background:var(--mine-soft);color:var(--mine)}
+.chip.late{background:var(--late-soft);color:var(--late)}
+.chip.soon{background:var(--soon-soft);color:var(--soon)}
+.chip.plain{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.quote{font-family:var(--serif);font-size:19px;line-height:1.85;font-weight:500;white-space:pre-wrap;word-break:break-word;margin:0}
+.quote.long{font-size:16.5px}
+.quote.clamp{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.open-full{align-self:flex-start;background:none;border:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px}
+.card.mine .quote{font-family:var(--sans);font-size:16px;font-weight:500}
+.src{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:baseline}
+.src a{font-size:12.5px}
+.note{font-size:13px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px;margin:0}
+.more{align-self:center;background:none;border:1px dashed var(--line);border-radius:999px;padding:8px 18px;color:var(--accent);cursor:pointer;font-size:13.5px}
+.more:hover{border-color:var(--accent)}
+.qcard{cursor:pointer;text-align:left;width:100%}
+.qcard .qt{font-family:var(--serif);font-size:17.5px;font-weight:700;line-height:1.6;margin:0;text-wrap:balance}
+.qcard .one{font-size:13.5px;color:var(--muted);margin:0}
+
+/* tasks */
+.tasks{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.task{display:grid;grid-template-columns:18px 1fr;gap:10px;padding:13px 16px;border-top:1px solid var(--line)}
+.task:first-child{border-top:none}
+.task .box{width:16px;height:16px;border:1.5px solid var(--muted);border-radius:4px;margin-top:5px}
+.task.late .box{border-color:var(--late)}
+.task .tt{margin:0;font-size:15px;line-height:1.6;min-width:0;word-break:break-word}
+.task .meta{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:4px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:11.5px;color:var(--muted)}
+.stat.late b{color:var(--late)}
+.stat.soon b{color:var(--soon)}
+
+/* filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* list rows (reviews, reports) */
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;width:100%;display:flex;flex-direction:column;gap:4px}
+.row .rt{font-weight:700;font-size:15.5px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.row .rt small{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .lead{font-family:var(--serif);font-size:15px;line-height:1.7;margin:0}
+.row.latest{border-color:var(--accent)}
+
+/* reader */
+.back{display:inline-flex;gap:6px;align-items:center;background:none;border:none;color:var(--accent);cursor:pointer;padding:4px 0;font-size:14px}
+.reader h1.rtitle{font-family:var(--serif);font-size:22px;line-height:1.5;margin:4px 0 2px;text-wrap:balance}
+.md{font-size:15px;line-height:1.85;min-width:0;word-break:break-word}
+.md h2{font-size:16.5px;margin:28px 0 8px;padding-top:12px;border-top:1px solid var(--line);letter-spacing:.03em}
+.md h3{font-size:15px;margin:20px 0 6px}
+.md p{margin:8px 0}
+.md ul,.md ol{padding-left:1.3em;margin:6px 0}
+.md li{margin:3px 0}
+.md blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;font-family:var(--serif)}
+.md blockquote p{margin:4px 0}
+.md code{font-size:13px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+.md hr{border:none;border-top:1px solid var(--line);margin:20px 0}
+.md .tbl{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:10px}
+.md table{border-collapse:collapse;font-size:13px;min-width:100%}
+.md th,.md td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.md th{background:var(--bg);white-space:nowrap}
+.md tr:last-child td{border-bottom:none}
+.wl{color:var(--accent);text-decoration:none;border-bottom:1px dotted currentColor}
+span.wl{color:inherit;font-weight:500}
+
+/* tab bar */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--tabh)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em}
+nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current="page"]{color:var(--accent)}
+.status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+.notice{background:var(--soon-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:13.5px}
+.notice button{margin-top:8px;border:1px solid var(--ink);background:none;border-radius:999px;padding:4px 14px;cursor:pointer}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:30px 0}
+@media (prefers-reduced-motion: no-preference){.card,.row,.task{animation:rise .35s ease both}@keyframes rise{from{transform:translateY(4px)}to{transform:none}}}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+.setup{display:flex;flex-direction:column;gap:12px}
+.setup label{font-weight:700;font-size:13.5px}
+.setup input{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.setup ol{padding-left:1.3em;margin:0;font-size:14px}
+.setup li{margin:4px 0}
+.btn{border:none;background:var(--accent);color:var(--surface);border-radius:999px;padding:10px 20px;font-weight:700;cursor:pointer;align-self:flex-start}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
+.err{color:var(--late);font-size:13.5px;margin:0}
+.toolbar{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.toolbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--muted);cursor:pointer}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top"><h1 id="h-title">今日の再会</h1><span class="date" id="h-date"></span></header>
+  <main id="view"><p class="empty">読み込んでいます…</p></main>
+</div>
+
+<nav class="tabs" aria-label="画面の切り替え"><div class="in">
+  <a href="#today" data-tab="today"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>再会</a>
+  <a href="#tasks" data-tab="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>タスク</a>
+  <a href="#questions" data-tab="questions"><svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><circle cx="12" cy="18" r=".6"/><circle cx="12" cy="12" r="9"/></svg>問い</a>
+  <a href="#reviews" data-tab="reviews"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>週次</a>
+  <a href="#money" data-tab="money"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="m5 15 4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg>投資</a>
+</div></nav>
+
+<script>
+(function(){
+const CACHE_KEY = "saikai-data-v1", BLOB_KEY = "saikai-blobs-v1", CFG_KEY = "saikai-config";
+const $view = document.getElementById("view");
+const $title = document.getElementById("h-title");
+const $date = document.getElementById("h-date");
+let DATA = null, loadError = "", loading = "", lastFetch = 0;
+
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const WD = "日月火水木金土";
+function jstToday(){ return Vault.todayJST(); }
+function fmtDate(iso){
+  const [y,m,d] = iso.split("-").map(Number);
+  const wd = new Date(Date.UTC(y,m-1,d)).getUTCDay();
+  return `${m}月${d}日（${WD[wd]}）`;
+}
+function daysBetween(a, b){ return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function md(src){
+  if (!window.marked) return `<pre style="white-space:pre-wrap">${esc(src)}</pre>`;
+  const html = marked.parse(src, {gfm:true, breaks:true});
+  return html.replace(/<table>/g,'<div class="tbl"><table>').replace(/<\/table>/g,'</table></div>');
+}
+function cfg(){ return ls.get(CFG_KEY, null); }
+
+/* ---------- data ---------- */
+async function load(){
+  const cached = ls.get(CACHE_KEY, null);
+  if (cached){ DATA = cached; if (cached.today !== jstToday()) DATA.today = jstToday(); }
+  if (!cfg()){ route(); return; }
+  route();
+  await fetchData();
+}
+async function fetchData(){
+  const c = cfg(); if (!c) return;
+  loading = "vault を読んでいます…"; loadError = ""; route();
+  try{
+    const cache = {blobs: ls.get(BLOB_KEY, {})};
+    const r = await Vault.load(c, cache, (n, total) => { if (total){ loading = `vault を読んでいます… ${n}/${total}`; paintStatus(); } });
+    DATA = Vault.build(r.files, r);
+    ls.set(BLOB_KEY, cache.blobs) || ls.del(BLOB_KEY);
+    ls.set(CACHE_KEY, DATA);
+    lastFetch = Date.now();
+  }catch(e){
+    loadError = e.status === 401 ? "鍵が使えませんでした（期限切れか削除済み）。設定から入れ直してください。"
+      : e.status === 404 ? "リポジトリが見つかりませんでした。鍵に obsidian リポジトリへの権限があるか確かめてください。"
+      : e.status === 403 ? "GitHub に断られました（回数の上限か権限不足）。少し待ってからもう一度。"
+      : navigator.onLine === false ? "オフラインです。前に読んだ内容を表示しています。"
+      : "読み込めませんでした（" + esc(e.message || e) + "）。";
+  }
+  loading = ""; route();
+}
+function paintStatus(){ const el = document.getElementById("load-status"); if (el) el.textContent = loading; }
+
+/* ---------- 設定 ---------- */
+function viewSetup(){
+  const c = cfg() || {repo: "Masato-1215/obsidian", token: ""};
+  return `<form class="setup" id="setup-form" autocomplete="off">
+    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。読むだけで、vault には何も書きません。</p>
+    <div class="card" style="gap:6px"><span class="eyebrow">鍵（トークン）の作り方</span>
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub の新しい鍵の画面</a>を開く</li>
+        <li>名前は「再会帳」、期限は好きな長さ（最長1年）</li>
+        <li>Repository access で「Only select repositories」→ <b>obsidian</b> だけを選ぶ</li>
+        <li>Permissions の Repository permissions で <b>Contents</b> を <b>Read-only</b> にする（ほかは触らない）</li>
+        <li>「Generate token」を押し、出てきた文字列をコピーして下に貼る</li>
+      </ol></div>
+    <label for="f-token">鍵</label>
+    <input id="f-token" name="token" type="password" placeholder="github_pat_…" value="${esc(c.token)}" required>
+    <label for="f-repo">vault のリポジトリ</label>
+    <input id="f-repo" name="repo" type="text" value="${esc(c.repo)}" required>
+    <p class="err" id="setup-err" hidden></p>
+    <button class="btn" type="submit" id="setup-save">保存して読み込む</button>
+    ${cfg() ? `<button class="btn ghost" type="button" id="forget">この端末から鍵を消す</button>` : ""}
+    <p class="status" style="text-align:left">鍵はこの端末のブラウザの中にだけ保存されます。スマホをなくしたときは GitHub の設定から鍵を削除してください。</p>
+  </form>`;
+}
+async function saveSetup(form){
+  const token = form.token.value.trim(), repo = form.repo.value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "");
+  const err = document.getElementById("setup-err"), btn = document.getElementById("setup-save");
+  err.hidden = true; btn.disabled = true; btn.textContent = "確かめています…";
+  try{
+    await Vault.checkAccess({token, repo});
+    ls.set(CFG_KEY, {token, repo});
+    location.hash = "today";
+    await fetchData();
+  }catch(e){
+    err.textContent = e.status === 401 ? "この鍵は使えません。コピーし直してください。" : e.status === 404 ? "リポジトリが見つかりません。鍵で obsidian を選んだか、名前が合っているか確かめてください。" : "確かめられませんでした（" + (e.message || e) + "）。";
+    err.hidden = false; btn.disabled = false; btn.textContent = "保存して読み込む";
+  }
+}
+
+/* ---------- 今日の再会 ---------- */
+function hashStr(s){ let h = 2166136261; for (const c of s){ h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SLOTS = [
+  {key:"kept",  kinds:["quote","book"], weight: it => it.fav === "★★★" ? 3 : it.fav === "★★☆" ? 2 : it.kind === "book" ? 2 : 1},
+  {key:"line",  kinds:["kindle"], weight: () => 1},
+  {key:"mine",  kinds:["mine","memo"], weight: () => 1},
+];
+function pick(pool, r, hist, today, weight){
+  const fresh = pool.filter(it => !hist[it.id] || daysBetween(hist[it.id], today) > 45);
+  const cand = fresh.length ? fresh : pool;
+  const total = cand.reduce((a, it) => a + weight(it), 0);
+  let x = r() * total;
+  for (const it of cand){ x -= weight(it); if (x <= 0) return it; }
+  return cand[cand.length - 1];
+}
+function todaysPicks(){
+  const today = jstToday();
+  const saved = ls.get("reunion-day", null);
+  const byId = Object.fromEntries(DATA.reunion.map(it => [it.id, it]));
+  if (saved && saved.date === today){
+    const items = saved.ids.map(id => byId[id]).filter(Boolean);
+    if (items.length) return items;
+  }
+  const hist = ls.get("reunion-hist", {});
+  const r = rng(hashStr(today + "再会"));
+  const items = [];
+  for (const s of SLOTS){
+    const pool = DATA.reunion.filter(it => s.kinds.includes(it.kind));
+    if (pool.length) items.push(pick(pool, r, hist, today, s.weight));
+  }
+  items.forEach(it => hist[it.id] = today);
+  ls.set("reunion-hist", hist);
+  ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
+  return items;
+}
+function drawOne(){
+  const today = jstToday();
+  const hist = ls.get("reunion-hist", {});
+  const day = ls.get("reunion-day", {date: today, ids: []});
+  const shown = new Set(day.ids);
+  const pool = DATA.reunion.filter(it => !shown.has(it.id));
+  if (!pool.length) return;
+  const it = pick(pool, Math.random, hist, today, () => 1);
+  hist[it.id] = today; day.ids.push(it.id);
+  ls.set("reunion-hist", hist); ls.set("reunion-day", day);
+  route();
+}
+function cardHTML(it){
+  const long = (it.text.length > 110 ? " long" : "") + (it.text.length > 170 ? " clamp" : "");
+  const full = it.text.length > 170 ? `<button class="open-full" type="button">全文を読む</button>` : "";
+  if (it.kind === "quote"){
+    return `<article class="card"><div class="kind"><span class="chip">残した言葉</span>${it.fav ? `<span class="chip plain">${esc(it.fav)}</span>` : ""}</div>
+      <p class="quote${long}">${esc(it.text)}</p>${full}
+      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}
+      <div class="src"><span>${esc([it.who, it.src].filter(Boolean).join("『") + (it.who && it.src ? "』" : ""))}</span>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Quote Vault で開く</a>` : ""}</div></article>`;
+  }
+  if (it.kind === "book" || it.kind === "kindle"){
+    const label = it.kind === "book" ? "読書メモの引用" : "Kindleで引いた線";
+    return `<article class="card"><div class="kind"><span class="chip">${label}</span></div>
+      <p class="quote${long}">${esc(it.text)}</p>${full}
+      ${it.note ? `<p class="note">→ ${esc(it.note)}</p>` : ""}
+      <div class="src"><span>『${esc(it.book)}』${it.author ? " " + esc(it.author) : ""}${it.where ? "　" + esc(it.where) : ""}</span></div></article>`;
+  }
+  if (it.kind === "memo"){
+    return `<article class="card mine"><div class="kind"><span class="chip mine">自分の言葉</span></div>
+      <div class="md">${md(it.text)}</div>
+      <div class="src"><span>メモ「${esc(it.title)}」</span></div></article>`;
+  }
+  return `<article class="card mine"><div class="kind"><span class="chip mine">自分の言葉</span></div>
+    <p class="quote${long}">${esc(it.text)}</p>${full}
+    <div class="src"><span>${esc(it.label)}</span></div></article>`;
+}
+function staleQuestion(){
+  const qs = DATA.questions.filter(q => q.status === "open" || q.status === "exploring");
+  if (!qs.length) return null;
+  qs.sort((a,b) => (a.last||"").localeCompare(b.last||""));
+  const pool = qs.slice(0, Math.max(3, Math.ceil(qs.length/2)));
+  return pool[hashStr(jstToday() + "問い") % pool.length];
+}
+function viewToday(){
+  const items = todaysPicks();
+  const q = staleQuestion();
+  const today = jstToday();
+  let h = `<p class="lede">vault に残してきた言葉から、毎日3つ。45日以内に会ったものは避けて選んでいます。</p>`;
+  h += items.map(cardHTML).join("");
+  h += `<button class="more" id="more" type="button">もう一枚めくる</button>`;
+  if (q){
+    const ago = q.last ? daysBetween(q.last, today) : null;
+    h += `<div class="sec-h"><h2>しばらく触れていない問い</h2></div>
+      <button class="card qcard" type="button" data-q="${esc(q.title)}"><div class="kind">${statusChip(q.status)}${ago != null ? `<span class="chip plain">${ago}日前に最後に考えた</span>` : ""}</div>
+      <p class="qt">${esc(q.title)}</p>${q.one && q.one !== q.title ? `<p class="one">${esc(q.one)}</p>` : ""}</button>`;
+  }
+  return h;
+}
+
+/* ---------- タスク ---------- */
+function viewTasks(){
+  const ts = DATA.tasks.slice();
+  const late = ts.filter(t => t.due && t.days < 0);
+  const soon = ts.filter(t => t.due && t.days >= 0 && t.days <= 14);
+  const rest = ts.filter(t => !late.includes(t) && !soon.includes(t));
+  const row = t => {
+    let chip = "";
+    if (t.due){
+      const [,m,d] = t.due.split("-").map(Number);
+      chip = t.days < 0 ? `<span class="chip late">${-t.days}日すぎ（${m}/${d}）</span>`
+        : t.days === 0 ? `<span class="chip soon">今日まで</span>`
+        : t.days <= 14 ? `<span class="chip soon">あと${t.days}日（${m}/${d}）</span>` : `<span class="chip plain">${m}/${d}まで</span>`;
+    }
+    const text = t.text.replace(/（〜\d{1,2}\/\d{1,2}）/, "");
+    return `<div class="task${t.due && t.days < 0 ? " late" : ""}"><span class="box" aria-hidden="true"></span><div style="min-width:0"><p class="tt">${esc(text)}</p><div class="meta">${chip}<span>${esc(t.page)}</span></div></div></div>`;
+  };
+  let h = `<div class="summary">
+    <div class="stat"><b>${ts.length}</b><span>残り</span></div>
+    <div class="stat late"><b>${late.length}</b><span>期限をすぎた</span></div>
+    <div class="stat soon"><b>${soon.length}</b><span>2週間以内</span></div></div>`;
+  if (late.length) h += `<div class="sec-h"><h2>期限をすぎた</h2></div><div class="tasks">${late.map(row).join("")}</div>`;
+  if (soon.length) h += `<div class="sec-h"><h2>2週間以内</h2></div><div class="tasks">${soon.sort((a,b)=>a.days-b.days).map(row).join("")}</div>`;
+  const groups = {};
+  rest.forEach(t => (groups[t.group] = groups[t.group] || []).push(t));
+  for (const [g, list] of Object.entries(groups)){
+    h += `<div class="sec-h"><h2>${esc(g)}</h2><span class="n">${list.length}件</span></div><div class="tasks">${list.map(row).join("")}</div>`;
+  }
+  if (!ts.length) h += `<p class="empty">残っているタスクはありません。</p>`;
+  h += `<p class="status">チェックは今まで通り Obsidian のデイリーで。ここは見るだけです。</p>`;
+  return h;
+}
+
+/* ---------- 問い ---------- */
+const STATUS = {exploring:"深掘り中", open:"open", answered:"答えた", dropped:"手放した", reframed:"問い直した"};
+function statusChip(s){
+  const cls = s === "exploring" ? "" : s === "open" ? " mine" : " plain";
+  return `<span class="chip${cls}">${esc(STATUS[s] || s)}</span>`;
+}
+let qFilter = "active";
+function viewQuestions(){
+  const today = jstToday();
+  const qs = DATA.questions.slice().sort((a,b) => {
+    const o = {exploring:0, open:1};
+    return ((o[a.status] ?? 2) - (o[b.status] ?? 2)) || (b.last||"").localeCompare(a.last||"");
+  });
+  const active = qs.filter(q => q.status === "open" || q.status === "exploring");
+  const shown = qFilter === "active" ? active : qFilter === "exploring" ? qs.filter(q => q.status === "exploring") : qs.filter(q => !active.includes(q));
+  let h = `<div class="filters" role="group" aria-label="問いの絞り込み">
+    <button type="button" data-f="active" aria-pressed="${qFilter==="active"}">考え中 ${active.length}</button>
+    <button type="button" data-f="exploring" aria-pressed="${qFilter==="exploring"}">深掘り中 ${qs.filter(q=>q.status==="exploring").length}</button>
+    <button type="button" data-f="closed" aria-pressed="${qFilter==="closed"}">閉じた問い ${qs.length - active.length}</button></div>`;
+  h += shown.map(q => {
+    const ago = q.last ? daysBetween(q.last, today) : null;
+    return `<button class="card qcard" type="button" data-q="${esc(q.title)}"><div class="kind">${statusChip(q.status)}${ago != null ? `<span class="chip plain">${ago === 0 ? "今日" : ago + "日前"}</span>` : ""}</div>
+      <p class="qt">${esc(q.title)}</p>${q.one && q.one !== q.title ? `<p class="one">${esc(q.one)}</p>` : ""}</button>`;
+  }).join("") || `<p class="empty">ここに入る問いはありません。</p>`;
+  return h;
+}
+function viewQuestion(i){
+  const q = DATA.questions[i];
+  if (!q) return viewQuestions();
+  return `<div class="reader"><button class="back" type="button" data-back="questions">‹ 問いの一覧</button>
+    <div class="kind" style="display:flex;gap:8px;margin-top:6px">${statusChip(q.status)}${q.first_seen ? `<span class="chip plain">${esc(q.first_seen)} から</span>` : ""}</div>
+    <h1 class="rtitle">${esc(q.title)}</h1><div class="md">${md(q.md)}</div></div>`;
+}
+
+/* ---------- 週次・投資 ---------- */
+function viewDocs(kind){
+  const list = kind === "reviews" ? DATA.reviews : DATA.reports;
+  const weekly = kind === "reviews" ? list.filter(d => d.weekly) : list;
+  const other = kind === "reviews" ? list.filter(d => !d.weekly) : [];
+  const row = (d, i, latest) => {
+    const idx = list.indexOf(d);
+    const sub = d.range || (d.date ? fmtDate(d.date) : "");
+    return `<button class="row${latest ? " latest" : ""}" type="button" data-doc="${kind}-${idx}">
+      <span class="rt"><span>${esc(kind === "reviews" && d.weekly ? d.file.replace("-W", "年 第") + "週" : d.title.replace(/（\d{4}-\d{2}-\d{2}[^）]*）/, ""))}</span><small>${esc(sub)}</small></span>
+      ${d.lead ? `<p class="lead">${esc(d.lead)}</p>` : ""}${d.news ? `<p class="one" style="margin:0;font-size:13px;color:var(--muted)">ニュース：${esc(d.news)}</p>` : ""}</button>`;
+  };
+  let h = kind === "money" ? `<p class="lede">平日16:30ごろのレポートが、vault に入りしだいここに出ます。最終判断はまさと自身で。</p>` : "";
+  h += `<div class="rows">${weekly.map((d,i) => row(d, i, i === 0)).join("")}</div>`;
+  if (other.length) h += `<div class="sec-h"><h2>その他の振り返り</h2></div><div class="rows">${other.map(d => row(d)).join("")}</div>`;
+  if (!list.length) h += `<p class="empty">まだありません。</p>`;
+  return h;
+}
+function viewDoc(kind, i){
+  const list = kind === "reviews" ? DATA.reviews : DATA.reports;
+  const d = list[i];
+  if (!d) return viewDocs(kind);
+  const sub = d.range || (d.date ? fmtDate(d.date) : "");
+  return `<div class="reader"><button class="back" type="button" data-back="${kind}">‹ ${kind === "reviews" ? "振り返りの一覧" : "レポートの一覧"}</button>
+    <p class="eyebrow" style="margin:8px 0 0">${esc(sub)}</p>
+    <h1 class="rtitle">${esc(d.title)}</h1><div class="md">${md(d.md)}</div></div>`;
+}
+
+/* ---------- routing ---------- */
+const TITLES = {today:"今日の再会", tasks:"残っているタスク", questions:"問い", reviews:"週次レビュー", money:"投資レポート", setup:"設定"};
+function route(){
+  const hash = (location.hash || "#today").slice(1);
+  const m = hash.match(/^(q|reviews|money)-(\d+)$/);
+  const tab = m ? (m[1] === "q" ? "questions" : m[1]) : (TITLES[hash] ? hash : "today");
+  document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.tab === tab) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  $title.textContent = TITLES[tab];
+  $date.textContent = fmtDate(jstToday());
+  if (tab === "setup" || !cfg()){
+    $title.textContent = "設定";
+    $view.innerHTML = viewSetup();
+    return;
+  }
+  if (!DATA){
+    $view.innerHTML = loadError ? `<div class="notice">${loadError}<br><button type="button" id="retry">もう一度読み込む</button></div>` : `<p class="empty" id="load-status">${esc(loading || "読み込んでいます…")}</p>`;
+    return;
+  }
+  let h = "";
+  if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : viewDoc(m[1], +m[2]);
+  else if (tab === "tasks") h = viewTasks();
+  else if (tab === "questions") h = viewQuestions();
+  else if (tab === "reviews" || tab === "money") h = viewDocs(tab);
+  else h = viewToday();
+  const gen = DATA.generated ? new Date(DATA.generated).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
+  h += `<p class="status" id="load-status">${esc(loading)}</p>`;
+  if (loadError) h += `<div class="notice">${loadError}</div>`;
+  h += `<p class="status">vault の最新の更新：${esc(gen)}</p><div class="toolbar"><button type="button" id="retry">最新にする</button><button type="button" id="go-setup">設定</button></div>`;
+  $view.innerHTML = h;
+}
+document.addEventListener("click", e => {
+  const q = e.target.closest("[data-q]");
+  if (q && DATA){
+    e.preventDefault();
+    const i = DATA.questions.findIndex(x => x.title === q.dataset.q);
+    if (i >= 0){ location.hash = "q-" + i; window.scrollTo(0,0); }
+    return;
+  }
+  const doc = e.target.closest("[data-doc]");
+  if (doc){ location.hash = doc.dataset.doc; window.scrollTo(0,0); return; }
+  const back = e.target.closest("[data-back]");
+  if (back){ location.hash = back.dataset.back; return; }
+  const f = e.target.closest("[data-f]");
+  if (f){ qFilter = f.dataset.f; route(); return; }
+  if (e.target.id === "more"){ drawOne(); return; }
+  if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
+  if (e.target.id === "retry"){ fetchData(); return; }
+  if (e.target.id === "go-setup"){ location.hash = "setup"; return; }
+  if (e.target.id === "forget"){ ls.del(CFG_KEY); ls.del(BLOB_KEY); ls.del(CACHE_KEY); DATA = null; location.hash = "setup"; route(); return; }
+});
+window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
+document.addEventListener("submit", e => { if (e.target.id === "setup-form"){ e.preventDefault(); saveSetup(e.target); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg() && Date.now() - lastFetch > 10*60e3) fetchData(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+route();
+load();
+})();
+</script>
+</body>
+</html>

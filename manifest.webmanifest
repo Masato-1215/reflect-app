@@ -1,0 +1,16 @@
+{
+  "name": "再会帳",
+  "short_name": "再会帳",
+  "description": "Obsidian の vault から、今日の再会・タスク・問い・週次レビュー・投資レポートを見る",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef0ec",
+  "theme_color": "#2f4f86",
+  "lang": "ja",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
