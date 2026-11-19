@@ -129,12 +129,31 @@ main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .wl{color:var(--accent);text-decoration:none;border-bottom:1px dotted currentColor}
 span.wl{color:inherit;font-weight:500}
 
+/* 用語・Brain Vault */
+.pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pick select{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;max-width:100%}
+.terms{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.term{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.term:first-child{border-top:none}
+.term .tn{margin:0;font-weight:700;font-size:15px;line-height:1.55;word-break:break-word;min-width:0}
+.term .tn small{display:block;font-weight:400;font-size:12px;color:var(--muted);line-height:1.5}
+.term .tm{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.term .tm span.f{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.term.ok .tn{color:var(--muted)}
+.bv{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
+.bv .bt{font-family:var(--serif);font-size:17px;font-weight:700;line-height:1.55;margin:0;text-wrap:pretty}
+.bv .bs{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+.bv .bsum{margin:0;font-size:14.5px;line-height:1.8}
+.bv .kw{font-size:12px;color:var(--muted);margin:0}
+.bv .open{font-size:12.5px;color:var(--accent)}
+.card.read{opacity:.72}
+
 /* tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
-nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--tabh)}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em}
-nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(7,1fr);height:var(--tabh)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--muted);font-size:10.5px;white-space:nowrap;font-weight:700;letter-spacing:.04em}
+nav.tabs a svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs a[aria-current="page"]{color:var(--accent)}
 .status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
 .notice{background:var(--soon-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:13.5px}
@@ -170,6 +189,8 @@ body{margin:0}
   <a href="#questions" data-tab="questions"><svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><circle cx="12" cy="18" r=".6"/><circle cx="12" cy="12" r="9"/></svg>問い</a>
   <a href="#reviews" data-tab="reviews"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>週次</a>
   <a href="#money" data-tab="money"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="m5 15 4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg>投資</a>
+  <a href="#terms" data-tab="terms"><svg viewBox="0 0 24 24"><path d="M6 4h10l3 3v13H6z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>用語</a>
+  <a href="#brain" data-tab="brain"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6 1.5A3 3 0 0 0 4 9.5a3 3 0 0 0 1 4.5 3 3 0 0 0 3 4.5 2.5 2.5 0 0 0 4 .5z"/><path d="M12 5a3 3 0 0 1 5.6 1.5A3 3 0 0 1 20 9.5a3 3 0 0 1-1 4.5 3 3 0 0 1-3 4.5 2.5 2.5 0 0 1-4 .5z"/><path d="M12 5v14"/></svg>Brain</a>
 </div></nav>
 
 <script>
@@ -459,8 +480,72 @@ function viewDoc(kind, i){
     <h1 class="rtitle">${esc(d.title)}</h1><div class="md">${md(d.md)}</div></div>`;
 }
 
+/* ---------- 用語・Brain Vault（Notion の書き出し） ---------- */
+const notionUrl = id => "https://www.notion.so/" + id;
+function seeded(seed){ let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+function exportedNote(x, what){
+  return `<p class="status">${what}は Notion から毎晩書き出した直近の分です${x.exported ? `（最終 ${esc(x.exported)}）` : ""}。中身は「Notion で開く」から。</p>`;
+}
+function dayHead(d, n){ return `<div class="sec-h"><h2>${esc(fmtDate(d))}</h2><span class="n">${n}件</span></div>`; }
+let tFilter = "todo", tField = "";
+function termRow(t){
+  const m = t.t.match(/^(.*?)\s*[(（]([A-Za-z][^()（）]*)[)）]\s*$/);
+  const name = m ? m[1] : t.t, en = m ? m[2] : "";
+  return `<a class="term${t.ok ? " ok" : ""}" href="${esc(notionUrl(t.id))}" target="_blank" rel="noopener">
+    <p class="tn">${esc(name)}${en ? `<small>${esc(en)}</small>` : ""}</p>
+    <span class="tm">${t.ok ? `<span class="chip mine">覚えた</span>` : ""}<span class="f">${esc(t.f)}</span></span></a>`;
+}
+function viewTerms(){
+  const T = DATA.terms || {items: []}, all = T.items;
+  if (!all.length) return `<p class="empty">まだ用語が書き出されていません。今夜の自動整理のあとに出ます。</p>`;
+  const today = jstToday();
+  const fields = [...new Set(all.map(t => t.f).filter(Boolean))].sort();
+  const base = all.filter(t => !tField || t.f === tField);
+  const shown = base.filter(t => tFilter === "all" || (tFilter === "ok" ? t.ok : !t.ok));
+  // おさらい：4日以上前で、まだ覚えていない用語から日替わりで3つ
+  const older = all.filter(t => !t.ok && t.d && daysBetween(t.d, today) >= 4);
+  const rnd = seeded("terms" + today), review = [];
+  const pool = older.slice();
+  while (review.length < 3 && pool.length) review.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  let h = "";
+  if (review.length) h += `<div class="sec-h"><h2>今日のおさらい</h2><span class="n">少し前の用語から</span></div><div class="terms">${review.map(termRow).join("")}</div>`;
+  h += `<div class="pick" style="margin-top:8px"><div class="filters" role="group" aria-label="用語の絞り込み">
+    <button type="button" data-tf="todo" aria-pressed="${tFilter==="todo"}">まだ ${base.filter(t=>!t.ok).length}</button>
+    <button type="button" data-tf="ok" aria-pressed="${tFilter==="ok"}">覚えた ${base.filter(t=>t.ok).length}</button>
+    <button type="button" data-tf="all" aria-pressed="${tFilter==="all"}">すべて ${base.length}</button></div>
+    <select id="t-field" aria-label="分野"><option value="">すべての分野</option>${fields.map(f => `<option${f===tField?" selected":""}>${esc(f)}</option>`).join("")}</select></div>`;
+  const days = [...new Set(shown.map(t => t.d))];
+  h += days.map(d => { const ts = shown.filter(t => t.d === d); return dayHead(d, ts.length) + `<div class="terms">${ts.map(termRow).join("")}</div>`; }).join("") || `<p class="empty">ここに入る用語はありません。</p>`;
+  return h + exportedNote(T, "用語");
+}
+let bFilter = "unread", bGenre = "";
+function viewBrain(){
+  const B = DATA.brain || {items: []}, all = B.items;
+  if (!all.length) return `<p class="empty">まだレポートが書き出されていません。今夜の自動整理のあとに出ます。</p>`;
+  const genres = [...new Set(all.map(r => r.g).filter(Boolean))].sort();
+  const base = all.filter(r => !bGenre || r.g === bGenre);
+  const shown = base.filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : !r.read));
+  let h = `<div class="pick"><div class="filters" role="group" aria-label="レポートの絞り込み">
+    <button type="button" data-bf="unread" aria-pressed="${bFilter==="unread"}">未読 ${base.filter(r=>!r.read).length}</button>
+    <button type="button" data-bf="fav" aria-pressed="${bFilter==="fav"}">お気に入り ${base.filter(r=>r.fav).length}</button>
+    <button type="button" data-bf="all" aria-pressed="${bFilter==="all"}">すべて ${base.length}</button></div>
+    <select id="b-genre" aria-label="ジャンル"><option value="">すべてのジャンル</option>${genres.map(g => `<option${g===bGenre?" selected":""}>${esc(g)}</option>`).join("")}</select></div>`;
+  const card = r => {
+    const i = r.t.search(/[:：]/);
+    const head = i > 0 ? r.t.slice(0, i) : r.t, sub = i > 0 ? r.t.slice(i + 1) : "";
+    return `<article class="card${r.read ? " read" : ""}"><a class="bv" href="${esc(notionUrl(r.id))}" target="_blank" rel="noopener">
+      <div class="kind"><span class="chip">${esc(r.g)}</span>${r.slot ? `<span class="chip plain">${esc(r.slot)}</span>` : ""}${r.fav ? `<span class="chip soon">お気に入り</span>` : ""}${r.read ? `<span class="chip mine">読了</span>` : ""}</div>
+      <p class="bt">${esc(head)}</p>${sub ? `<p class="bs">${esc(sub)}</p>` : ""}
+      ${r.sum ? `<p class="bsum">${esc(r.sum)}</p>` : ""}${r.kw ? `<p class="kw">${esc(r.kw)}</p>` : ""}
+      <span class="open">Notion で読む ›</span></a></article>`;
+  };
+  const days = [...new Set(shown.map(r => r.d))];
+  h += days.map(d => { const rs = shown.filter(r => r.d === d); return dayHead(d, rs.length) + rs.map(card).join(""); }).join("") || `<p class="empty">ここに入るレポートはありません。</p>`;
+  return h + exportedNote(B, "レポート");
+}
+
 /* ---------- routing ---------- */
-const TITLES = {today:"今日の再会", tasks:"残っているタスク", questions:"問い", reviews:"週次レビュー", money:"投資レポート", setup:"設定"};
+const TITLES = {today:"今日の再会", tasks:"残っているタスク", questions:"問い", reviews:"週次レビュー", money:"投資レポート", terms:"用語ノート", brain:"Brain Vault", setup:"設定"};
 function route(){
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|reviews|money)-(\d+)$/);
@@ -482,6 +567,8 @@ function route(){
   else if (tab === "tasks") h = viewTasks();
   else if (tab === "questions") h = viewQuestions();
   else if (tab === "reviews" || tab === "money") h = viewDocs(tab);
+  else if (tab === "terms") h = viewTerms();
+  else if (tab === "brain") h = viewBrain();
   else h = viewToday();
   const gen = DATA.generated ? new Date(DATA.generated).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
   h += `<p class="status" id="load-status">${esc(loading)}</p>`;
@@ -503,6 +590,10 @@ document.addEventListener("click", e => {
   if (back){ location.hash = back.dataset.back; return; }
   const f = e.target.closest("[data-f]");
   if (f){ qFilter = f.dataset.f; route(); return; }
+  const tf = e.target.closest("[data-tf]");
+  if (tf){ tFilter = tf.dataset.tf; route(); return; }
+  const bf = e.target.closest("[data-bf]");
+  if (bf){ bFilter = bf.dataset.bf; route(); return; }
   if (e.target.id === "more"){ drawOne(); return; }
   if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
   if (e.target.id === "retry"){ fetchData(); return; }
@@ -510,6 +601,10 @@ document.addEventListener("click", e => {
   if (e.target.id === "forget"){ ls.del(CFG_KEY); ls.del(BLOB_KEY); ls.del(CACHE_KEY); DATA = null; location.hash = "setup"; route(); return; }
 });
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
+document.addEventListener("change", e => {
+  if (e.target.id === "t-field"){ tField = e.target.value; route(); }
+  if (e.target.id === "b-genre"){ bGenre = e.target.value; route(); }
+});
 document.addEventListener("submit", e => { if (e.target.id === "setup-form"){ e.preventDefault(); saveSetup(e.target); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg() && Date.now() - lastFetch > 10*60e3) fetchData(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

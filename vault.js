@@ -232,7 +232,7 @@
     /^06_Thoughts\/Reviews\/.*\.md$/,
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
-    /^99_System\/reflect-app\/quotes\.json$/,
+    /^99_System\/reflect-app\/(quotes|terms|brainvault)\.json$/,
   ];
   async function gh(cfg, path, accept) {
     const r = await fetch(API + path, { headers: { Authorization: "Bearer " + cfg.token, Accept: accept || "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, cache: "no-store" });
@@ -270,6 +270,7 @@
     const qtitles = new Set(Object.keys(files).filter(p => p.startsWith("06_Thoughts/Questions/")).map(stem));
     let quotes = null;
     try { const q = files["99_System/reflect-app/quotes.json"]; if (q) quotes = JSON.parse(q); } catch (e) {}
+    const items = name => { try { const j = JSON.parse(files[`99_System/reflect-app/${name}.json`] || "{}"); return { exported: j.exported || "", items: j.items || [] }; } catch (e) { return { exported: "", items: [] }; } };
     return {
       generated: meta.commitDate || "", today, commit: (meta.sha || "").slice(0, 7),
       tasks: collectTasks(files, today),
@@ -277,6 +278,8 @@
       reunion: collectReunion(files, qtitles, quotes),
       reviews: collectDocs(files, "06_Thoughts/Reviews", "review", qtitles),
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
+      terms: items("terms"),
+      brain: items("brainvault"),
     };
   }
   global.Vault = { load, build, checkAccess, todayJST, daysBetween, addDays };
