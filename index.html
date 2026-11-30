@@ -147,6 +147,24 @@ span.wl{color:inherit;font-weight:500}
 .bv .kw{font-size:12px;color:var(--muted);margin:0}
 .bv .open{font-size:12.5px;color:var(--accent)}
 .card.read{opacity:.72}
+.compose{gap:8px}
+.compose label{font-weight:700;font-size:13.5px}
+.compose textarea{width:100%;font:inherit;font-size:15px;line-height:1.6;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.compose details summary{font-size:13px;color:var(--muted);cursor:pointer;padding:2px 0}
+.compose details textarea{margin-top:6px}
+.compose .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.compose .hint{font-size:12px;color:var(--muted);margin:0}
+.pending{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.pending li{font-size:14px;background:var(--mine-soft);border-radius:10px;padding:8px 12px}
+.pending li small{display:block;color:var(--muted);font-size:11.5px}
+.actbar{position:sticky;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px) + 10px);z-index:4;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 16px;margin-top:18px;box-shadow:0 6px 18px rgb(0 0 0 / .08)}
+.actbar .tg{display:flex;gap:6px}
+.actbar a{font-size:12.5px}
+.tog{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tog[aria-pressed="true"]{background:var(--mine);border-color:var(--mine);color:var(--surface)}
+.tog.fav[aria-pressed="true"]{background:var(--soon);border-color:var(--soon)}
+.sumbox{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.8;margin:6px 0 0}
+.md a{word-break:break-all}
 
 /* tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
@@ -173,6 +191,7 @@ body{margin:0}
 .btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
 .err{color:var(--late);font-size:13.5px;margin:0}
 .toolbar{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.linkbtn{background:none;border:none;color:var(--accent);text-decoration:underline;cursor:pointer;font-size:inherit;padding:0}
 .toolbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--muted);cursor:pointer}
 </style>
 </head>
@@ -221,6 +240,76 @@ function md(src){
   return html.replace(/<table>/g,'<div class="tbl"><table>').replace(/<\/table>/g,'</table></div>');
 }
 function cfg(){ return ls.get(CFG_KEY, null); }
+function safe(html){
+  const t = document.createElement("template"); t.innerHTML = html;
+  t.content.querySelectorAll("script,style,iframe,object,embed,link,meta").forEach(n => n.remove());
+  t.content.querySelectorAll("*").forEach(n => { for (const a of [...n.attributes]){ if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name); } if (n.tagName === "A"){ n.target = "_blank"; n.rel = "noopener"; } });
+  return t.innerHTML;
+}
+
+/* ---------- アプリからの入力（inbox に送る） ---------- */
+const OUT_KEY = "saikai-outbox", SENT_KEY = "saikai-sent";
+let sending = false, sendErr = "", flushTimer = 0;
+function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pruneSent(){
+  if (!DATA) return;
+  const inVault = new Set((DATA.inbox || []).map(f => f.file));
+  const gen = DATA.generated || "";
+  const sent = ls.get(SENT_KEY, []).filter(b => inVault.has(b.file) || !(gen && gen > b.at) );
+  ls.set(SENT_KEY, sent);
+}
+function allEvents(){
+  const seen = new Set(), evs = [];
+  const add = e => { if (e.uid){ if (seen.has(e.uid)) return; seen.add(e.uid); } evs.push(e); };
+  ((DATA && DATA.inbox) || []).forEach(f => f.events.forEach(add));
+  ls.get(SENT_KEY, []).forEach(b => b.events.forEach(add));
+  ls.get(OUT_KEY, []).forEach(add);
+  return evs.sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+}
+function overlay(){
+  const o = {};
+  for (const e of allEvents()) if (e.type === "flag") (o[e.kind + ":" + e.id] ||= {})[e.field] = !!e.value;
+  return o;
+}
+function withFlags(kind, it, o){
+  const f = o[kind + ":" + it.id]; if (!f) return it;
+  const r = {...it}; for (const k in f) r[k] = f[k] ? 1 : 0; return r;
+}
+function queue(ev){
+  ev.uid = newId(); ev.at = new Date().toISOString();
+  const out = ls.get(OUT_KEY, []); out.push(ev); ls.set(OUT_KEY, out);
+  clearTimeout(flushTimer); flushTimer = setTimeout(flush, 2500);
+}
+async function flush(){
+  clearTimeout(flushTimer);
+  const out = ls.get(OUT_KEY, []), c = cfg();
+  if (!out.length || sending || !c) return;
+  sending = true; paintSync();
+  const now = new Date(), stamp = now.toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
+  const file = `${stamp}-${Math.random().toString(36).slice(2, 6)}.json`;
+  try{
+    await Vault.putFile(c, "99_System/reflect-app/inbox/" + file, JSON.stringify({v: 1, at: now.toISOString(), events: out}, null, 1) + "\n", `再会帳から入力（${out.length}件）`);
+    const sentIds = new Set(out.map(e => e.uid));
+    ls.set(OUT_KEY, ls.get(OUT_KEY, []).filter(e => !sentIds.has(e.uid)));
+    const sent = ls.get(SENT_KEY, []); sent.push({file, at: now.toISOString(), events: out}); ls.set(SENT_KEY, sent);
+    sendErr = "";
+  }catch(e){
+    sendErr = (e.status === 403 || e.status === 404) ? "送れませんでした。鍵に書き込みの権限がありません。設定の手順で Contents を Read and write にしてください。"
+      : e.status === 401 ? "送れませんでした。鍵が使えません（期限切れか削除済み）。"
+      : "送れませんでした（" + (e.message || e) + "）。電波のよいところで「送る」を押してください。";
+  }
+  sending = false; paintSync();
+  if (ls.get(OUT_KEY, []).length && !sendErr) flushTimer = setTimeout(flush, 2500);
+}
+function syncHTML(){
+  const n = ls.get(OUT_KEY, []).length;
+  if (sending) return `送っています…`;
+  if (sendErr) return `${esc(sendErr)}${n ? ` <button type="button" class="linkbtn" id="flush">もう一度送る</button>` : ""}`;
+  if (n) return `まだ送っていない入力が ${n} 件 <button type="button" class="linkbtn" id="flush">今すぐ送る</button>`;
+  const p = allEvents().length;
+  return p ? `送った入力 ${p} 件は、今夜 Obsidian と Notion に反映されます` : "";
+}
+function paintSync(){ const el = document.getElementById("sync"); if (el) el.innerHTML = syncHTML(); }
 
 /* ---------- data ---------- */
 async function load(){
@@ -240,6 +329,7 @@ async function fetchData(){
     ls.set(BLOB_KEY, cache.blobs) || ls.del(BLOB_KEY);
     ls.set(CACHE_KEY, DATA);
     lastFetch = Date.now();
+    pruneSent();
   }catch(e){
     loadError = e.status === 401 ? "鍵が使えませんでした（期限切れか削除済み）。設定から入れ直してください。"
       : e.status === 404 ? "リポジトリが見つかりませんでした。鍵に obsidian リポジトリへの権限があるか確かめてください。"
@@ -255,13 +345,13 @@ function paintStatus(){ const el = document.getElementById("load-status"); if (e
 function viewSetup(){
   const c = cfg() || {repo: "Masato-1215/obsidian", token: ""};
   return `<form class="setup" id="setup-form" autocomplete="off">
-    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。読むだけで、vault には何も書きません。</p>
+    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。アプリで入力したもの（問い・読了・お気に入り・覚えた）だけを vault の受け口（<code>99_System/reflect-app/inbox</code>）に書き、毎晩 AI が Obsidian と Notion に反映します。</p>
     <div class="card" style="gap:6px"><span class="eyebrow">鍵（トークン）の作り方</span>
       <ol>
         <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub の新しい鍵の画面</a>を開く</li>
         <li>名前は「再会帳」、期限は好きな長さ（最長1年）</li>
         <li>Repository access で「Only select repositories」→ <b>obsidian</b> だけを選ぶ</li>
-        <li>Permissions の Repository permissions で <b>Contents</b> を <b>Read-only</b> にする（ほかは触らない）</li>
+        <li>Permissions の Repository permissions で <b>Contents</b> を <b>Read and write</b> にする（ほかは触らない）。前に作った鍵は、GitHub の鍵の一覧から開いて Contents を Read and write に変えれば、同じ鍵のまま使えます</li>
         <li>「Generate token」を押し、出てきた文字列をコピーして下に貼る</li>
       </ol></div>
     <label for="f-token">鍵</label>
@@ -362,26 +452,11 @@ function cardHTML(it){
     <p class="quote${long}">${esc(it.text)}</p>${full}
     <div class="src"><span>${esc(it.label)}</span></div></article>`;
 }
-function staleQuestion(){
-  const qs = DATA.questions.filter(q => q.status === "open" || q.status === "exploring");
-  if (!qs.length) return null;
-  qs.sort((a,b) => (a.last||"").localeCompare(b.last||""));
-  const pool = qs.slice(0, Math.max(3, Math.ceil(qs.length/2)));
-  return pool[hashStr(jstToday() + "問い") % pool.length];
-}
 function viewToday(){
   const items = todaysPicks();
-  const q = staleQuestion();
-  const today = jstToday();
   let h = `<p class="lede">vault に残してきた言葉から、毎日3つ。45日以内に会ったものは避けて選んでいます。</p>`;
   h += items.map(cardHTML).join("");
   h += `<button class="more" id="more" type="button">もう一枚めくる</button>`;
-  if (q){
-    const ago = q.last ? daysBetween(q.last, today) : null;
-    h += `<div class="sec-h"><h2>しばらく触れていない問い</h2></div>
-      <button class="card qcard" type="button" data-q="${esc(q.title)}"><div class="kind">${statusChip(q.status)}${ago != null ? `<span class="chip plain">${ago}日前に最後に考えた</span>` : ""}</div>
-      <p class="qt">${esc(q.title)}</p>${q.one && q.one !== q.title ? `<p class="one">${esc(q.one)}</p>` : ""}</button>`;
-  }
   return h;
 }
 
@@ -433,7 +508,14 @@ function viewQuestions(){
   });
   const active = qs.filter(q => q.status === "open" || q.status === "exploring");
   const shown = qFilter === "active" ? active : qFilter === "exploring" ? qs.filter(q => q.status === "exploring") : qs.filter(q => !active.includes(q));
-  let h = `<div class="filters" role="group" aria-label="問いの絞り込み">
+  const pend = allEvents().filter(e => e.type === "question");
+  let h = `<form class="card compose" id="q-form" autocomplete="off">
+    <label for="q-text">新しい問い</label>
+    <textarea id="q-text" name="text" rows="2" placeholder="なぜ〜なのか？" required></textarea>
+    <details><summary>なぜ気になる？（書かなくてもいい）</summary><textarea name="why" rows="2"></textarea></details>
+    <div class="row2"><p class="hint">夜中に Obsidian の問いと Spark Inbox に入ります</p><button class="btn" type="submit">送る</button></div></form>`;
+  if (pend.length) h += `<div class="sec-h"><h2>今夜入る問い</h2><span class="n">${pend.length}件</span></div><ul class="pending">${pend.map(e => `<li>${esc(e.text)}${e.why ? `<small>${esc(e.why)}</small>` : ""}</li>`).join("")}</ul>`;
+  h += `<div class="filters" role="group" aria-label="問いの絞り込み">
     <button type="button" data-f="active" aria-pressed="${qFilter==="active"}">考え中 ${active.length}</button>
     <button type="button" data-f="exploring" aria-pressed="${qFilter==="exploring"}">深掘り中 ${qs.filter(q=>q.status==="exploring").length}</button>
     <button type="button" data-f="closed" aria-pressed="${qFilter==="closed"}">閉じた問い ${qs.length - active.length}</button></div>`;
@@ -449,7 +531,16 @@ function viewQuestion(i){
   if (!q) return viewQuestions();
   return `<div class="reader"><button class="back" type="button" data-back="questions">‹ 問いの一覧</button>
     <div class="kind" style="display:flex;gap:8px;margin-top:6px">${statusChip(q.status)}${q.first_seen ? `<span class="chip plain">${esc(q.first_seen)} から</span>` : ""}</div>
-    <h1 class="rtitle">${esc(q.title)}</h1><div class="md">${md(q.md)}</div></div>`;
+    <h1 class="rtitle">${esc(q.title)}</h1>${thoughtForm(q)}<div class="md">${md(q.md)}</div></div>`;
+}
+
+function thoughtForm(q){
+  const pend = allEvents().filter(e => e.type === "thought" && e.q === q.title);
+  return `<form class="card compose" id="th-form" data-qt="${esc(q.title)}" autocomplete="off" style="margin-top:10px">
+    <label for="th-text">いま考えたこと</label>
+    <textarea id="th-text" name="text" rows="2" placeholder="一言でいい" required></textarea>
+    <div class="row2"><p class="hint">夜中にこの問いの「ログ」に入ります</p><button class="btn" type="submit">足す</button></div>
+    ${pend.length ? `<ul class="pending">${pend.map(e => `<li>${esc(e.text)}<small>今夜ログに入ります</small></li>`).join("")}</ul>` : ""}</form>`;
 }
 
 /* ---------- 週次・投資 ---------- */
@@ -484,19 +575,19 @@ function viewDoc(kind, i){
 const notionUrl = id => "https://www.notion.so/" + id;
 function seeded(seed){ let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
 function exportedNote(x, what){
-  return `<p class="status">${what}は Notion から毎晩書き出した直近の分です${x.exported ? `（最終 ${esc(x.exported)}）` : ""}。中身は「Notion で開く」から。</p>`;
+  return `<p class="status">${what}は Notion から毎晩書き出しています${x.exported ? `（最終 ${esc(x.exported)}）` : ""}。チェックは夜中に Notion に反映されます。</p>`;
 }
 function dayHead(d, n){ return `<div class="sec-h"><h2>${esc(fmtDate(d))}</h2><span class="n">${n}件</span></div>`; }
 let tFilter = "todo", tField = "";
 function termRow(t){
   const m = t.t.match(/^(.*?)\s*[(（]([A-Za-z][^()（）]*)[)）]\s*$/);
   const name = m ? m[1] : t.t, en = m ? m[2] : "";
-  return `<a class="term${t.ok ? " ok" : ""}" href="${esc(notionUrl(t.id))}" target="_blank" rel="noopener">
+  return `<a class="term${t.ok ? " ok" : ""}" href="#t-${esc(t.id)}">
     <p class="tn">${esc(name)}${en ? `<small>${esc(en)}</small>` : ""}</p>
     <span class="tm">${t.ok ? `<span class="chip mine">覚えた</span>` : ""}<span class="f">${esc(t.f)}</span></span></a>`;
 }
 function viewTerms(){
-  const T = DATA.terms || {items: []}, all = T.items;
+  const T = DATA.terms || {items: []}, O = overlay(), all = T.items.map(t => withFlags("terms", t, O));
   if (!all.length) return `<p class="empty">まだ用語が書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const today = jstToday();
   const fields = [...new Set(all.map(t => t.f).filter(Boolean))].sort();
@@ -518,9 +609,59 @@ function viewTerms(){
   h += days.map(d => { const ts = shown.filter(t => t.d === d); return dayHead(d, ts.length) + `<div class="terms">${ts.map(termRow).join("")}</div>`; }).join("") || `<p class="empty">ここに入る用語はありません。</p>`;
   return h + exportedNote(T, "用語");
 }
+const PAGE_KEY = "saikai-pages", bodyMem = {};
+function bodyOf(id){
+  const sha = DATA.pages && DATA.pages[id];
+  if (!sha) return {state: "none"};
+  if (bodyMem[sha] != null) return {state: "ok", md: bodyMem[sha]};
+  const cache = ls.get(PAGE_KEY, []);
+  const hit = cache.find(x => x.sha === sha);
+  if (hit){ bodyMem[sha] = hit.md; return {state: "ok", md: hit.md}; }
+  const want = location.hash;
+  Vault.blob(cfg(), sha).then(md => {
+    bodyMem[sha] = md;
+    const c = ls.get(PAGE_KEY, []).filter(x => x.sha !== sha); c.unshift({sha, md});
+    while (c.length > 40 || !ls.set(PAGE_KEY, c)){ c.pop(); if (!c.length) break; }
+    if (location.hash === want) route();
+  }).catch(e => { bodyMem[sha] = null; const el = document.getElementById("body-st"); if (el) el.textContent = "本文を読み込めませんでした（" + (e.message || e) + "）。"; });
+  return {state: "loading"};
+}
+function bodyHTML(id){
+  const b = bodyOf(id);
+  if (b.state === "ok") return `<div class="md">${safe(md(b.md))}</div>`;
+  if (b.state === "loading") return `<p class="empty" id="body-st">本文を読み込んでいます…</p>`;
+  return `<p class="note" style="margin-top:14px">本文はまだアプリに取り込まれていません。毎晩、新しいものから順に入ります。今すぐ読むなら <a href="${esc(notionUrl(id))}" target="_blank" rel="noopener">Notion で開く</a>。</p>`;
+}
+function togBtn(kind, id, field, on, label, cls){
+  return `<button type="button" class="tog${cls ? " " + cls : ""}" data-flag="${field}" data-kind="${kind}" data-id="${esc(id)}" aria-pressed="${!!on}">${on ? "✓ " : ""}${label}</button>`;
+}
+function viewTerm(id){
+  const base = ((DATA.terms || {}).items || []).find(t => t.id === id);
+  if (!base) return viewTerms();
+  const t = withFlags("terms", base, overlay());
+  const m = t.t.match(/^(.*?)\s*[(（]([A-Za-z][^()（）]*)[)）]\s*$/);
+  return `<div class="reader"><button class="back" type="button" data-back="terms">‹ 用語の一覧</button>
+    <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">${esc(t.f)}</span>${t.d ? `<span class="chip plain">${esc(fmtDate(t.d))}</span>` : ""}</div>
+    <h1 class="rtitle">${esc(m ? m[1] : t.t)}</h1>${m ? `<p class="eyebrow" style="margin:0">${esc(m[2])}</p>` : ""}
+    ${bodyHTML(id)}
+    <div class="actbar"><a href="${esc(notionUrl(id))}" target="_blank" rel="noopener">Notion で開く</a><span class="tg">${togBtn("terms", id, "ok", t.ok, "覚えた")}</span></div></div>`;
+}
+function viewReport(id){
+  const base = ((DATA.brain || {}).items || []).find(r => r.id === id);
+  if (!base) return viewBrain();
+  const r = withFlags("brain", base, overlay());
+  const i = r.t.search(/[:：]/);
+  const head = i > 0 ? r.t.slice(0, i) : r.t, sub = i > 0 ? r.t.slice(i + 1) : "";
+  return `<div class="reader"><button class="back" type="button" data-back="brain">‹ レポートの一覧</button>
+    <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">${esc(r.g)}</span>${r.d ? `<span class="chip plain">${esc(fmtDate(r.d))}${r.slot ? " " + esc(r.slot) : ""}</span>` : ""}</div>
+    <h1 class="rtitle">${esc(head)}</h1>${sub ? `<p class="bs" style="color:var(--muted);margin:0">${esc(sub)}</p>` : ""}
+    ${r.sum ? `<p class="sumbox">${esc(r.sum)}</p>` : ""}
+    ${bodyHTML(id)}
+    <div class="actbar"><a href="${esc(notionUrl(id))}" target="_blank" rel="noopener">Notion で開く</a><span class="tg">${togBtn("brain", id, "fav", r.fav, "お気に入り", "fav")}${togBtn("brain", id, "read", r.read, "読了")}</span></div></div>`;
+}
 let bFilter = "unread", bGenre = "";
 function viewBrain(){
-  const B = DATA.brain || {items: []}, all = B.items;
+  const B = DATA.brain || {items: []}, O = overlay(), all = B.items.map(r => withFlags("brain", r, O));
   if (!all.length) return `<p class="empty">まだレポートが書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const genres = [...new Set(all.map(r => r.g).filter(Boolean))].sort();
   const base = all.filter(r => !bGenre || r.g === bGenre);
@@ -533,11 +674,11 @@ function viewBrain(){
   const card = r => {
     const i = r.t.search(/[:：]/);
     const head = i > 0 ? r.t.slice(0, i) : r.t, sub = i > 0 ? r.t.slice(i + 1) : "";
-    return `<article class="card${r.read ? " read" : ""}"><a class="bv" href="${esc(notionUrl(r.id))}" target="_blank" rel="noopener">
+    return `<article class="card${r.read ? " read" : ""}"><a class="bv" href="#b-${esc(r.id)}">
       <div class="kind"><span class="chip">${esc(r.g)}</span>${r.slot ? `<span class="chip plain">${esc(r.slot)}</span>` : ""}${r.fav ? `<span class="chip soon">お気に入り</span>` : ""}${r.read ? `<span class="chip mine">読了</span>` : ""}</div>
       <p class="bt">${esc(head)}</p>${sub ? `<p class="bs">${esc(sub)}</p>` : ""}
       ${r.sum ? `<p class="bsum">${esc(r.sum)}</p>` : ""}${r.kw ? `<p class="kw">${esc(r.kw)}</p>` : ""}
-      <span class="open">Notion で読む ›</span></a></article>`;
+      <span class="open">読む ›</span></a></article>`;
   };
   const days = [...new Set(shown.map(r => r.d))];
   h += days.map(d => { const rs = shown.filter(r => r.d === d); return dayHead(d, rs.length) + rs.map(card).join(""); }).join("") || `<p class="empty">ここに入るレポートはありません。</p>`;
@@ -549,7 +690,8 @@ const TITLES = {today:"今日の再会", tasks:"残っているタスク", quest
 function route(){
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|reviews|money)-(\d+)$/);
-  const tab = m ? (m[1] === "q" ? "questions" : m[1]) : (TITLES[hash] ? hash : "today");
+  const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
+  const tab = m ? (m[1] === "q" ? "questions" : m[1]) : nm ? (nm[1] === "t" ? "terms" : "brain") : (TITLES[hash] ? hash : "today");
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.tab === tab) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   $title.textContent = TITLES[tab];
   $date.textContent = fmtDate(jstToday());
@@ -564,6 +706,7 @@ function route(){
   }
   let h = "";
   if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : viewDoc(m[1], +m[2]);
+  else if (nm) h = nm[1] === "t" ? viewTerm(nm[2]) : viewReport(nm[2]);
   else if (tab === "tasks") h = viewTasks();
   else if (tab === "questions") h = viewQuestions();
   else if (tab === "reviews" || tab === "money") h = viewDocs(tab);
@@ -571,10 +714,13 @@ function route(){
   else if (tab === "brain") h = viewBrain();
   else h = viewToday();
   const gen = DATA.generated ? new Date(DATA.generated).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
-  h += `<p class="status" id="load-status">${esc(loading)}</p>`;
+  h += `<p class="status" id="load-status">${esc(loading)}</p><p class="status" id="sync">${syncHTML()}</p>`;
   if (loadError) h += `<div class="notice">${loadError}</div>`;
   h += `<p class="status">vault の最新の更新：${esc(gen)}</p><div class="toolbar"><button type="button" id="retry">最新にする</button><button type="button" id="go-setup">設定</button></div>`;
+  const keep = {};
+  $view.querySelectorAll("form textarea").forEach(t => { if (t.value) keep[t.form.id + "/" + t.name] = t.value; });
   $view.innerHTML = h;
+  $view.querySelectorAll("form textarea").forEach(t => { const v = keep[t.form.id + "/" + t.name]; if (v) t.value = v; });
 }
 document.addEventListener("click", e => {
   const q = e.target.closest("[data-q]");
@@ -596,6 +742,17 @@ document.addEventListener("click", e => {
   if (bf){ bFilter = bf.dataset.bf; route(); return; }
   if (e.target.id === "more"){ drawOne(); return; }
   if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
+  const fl = e.target.closest("[data-flag]");
+  if (fl && DATA){
+    const it = withFlags(fl.dataset.kind, {id: fl.dataset.id}, overlay());
+    const items = (fl.dataset.kind === "terms" ? DATA.terms : DATA.brain).items;
+    const base = items.find(x => x.id === fl.dataset.id) || {};
+    const field = fl.dataset.flag;
+    const cur = field in it ? it[field] : base[field];
+    queue({type: "flag", kind: fl.dataset.kind, id: fl.dataset.id, field, value: !cur});
+    route(); return;
+  }
+  if (e.target.id === "flush"){ sendErr = ""; flush(); return; }
   if (e.target.id === "retry"){ fetchData(); return; }
   if (e.target.id === "go-setup"){ location.hash = "setup"; return; }
   if (e.target.id === "forget"){ ls.del(CFG_KEY); ls.del(BLOB_KEY); ls.del(CACHE_KEY); DATA = null; location.hash = "setup"; route(); return; }
@@ -605,11 +762,28 @@ document.addEventListener("change", e => {
   if (e.target.id === "t-field"){ tField = e.target.value; route(); }
   if (e.target.id === "b-genre"){ bGenre = e.target.value; route(); }
 });
-document.addEventListener("submit", e => { if (e.target.id === "setup-form"){ e.preventDefault(); saveSetup(e.target); } });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg() && Date.now() - lastFetch > 10*60e3) fetchData(); });
+document.addEventListener("submit", e => {
+  if (e.target.id === "setup-form"){ e.preventDefault(); saveSetup(e.target); return; }
+  if (e.target.id === "q-form"){
+    e.preventDefault();
+    const text = e.target.text.value.trim(), why = e.target.why.value.trim();
+    if (text){ queue({type: "question", text, why}); e.target.reset(); route(); }
+    return;
+  }
+  if (e.target.id === "th-form"){
+    e.preventDefault();
+    const text = e.target.text.value.trim();
+    if (text){ queue({type: "thought", q: e.target.dataset.qt, text}); e.target.reset(); route(); }
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flush();
+  if (document.visibilityState === "visible" && cfg()){ if (Date.now() - lastFetch > 10*60e3) fetchData(); flush(); }
+});
+window.addEventListener("online", () => flush());
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 route();
-load();
+load().then(() => flush());
 })();
 </script>
 </body>

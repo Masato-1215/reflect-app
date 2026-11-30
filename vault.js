@@ -97,9 +97,13 @@
     const t1 = files["03_Projects/知的活動のタスク/知的活動のタスク.md"];
     if (t1) tasks = tasks.concat(tasksFrom(t1, "知的活動のタスク", "知的活動", today));
     const t2 = files["03_Projects/思想を書く一年/思想を書く一年.md"];
-    if (t2) tasks = tasks.concat(tasksFrom(sec(splitFm(t2)[1], "次のアクション"), "思想を書く一年", "思想を書く一年", today));
-    const t3 = files["03_Projects/思想を書く一年/創作の始め方と公開先.md"];
-    if (t3) tasks = tasks.concat(tasksFrom(sec(splitFm(t3)[1], "まさとが決めること"), "創作の始め方と公開先", "思想を書く一年", today));
+    // 2026-11-30 創作のタスクは一時停止（status: on-hold のあいだは出さない）
+    if (t2 && !["on-hold", "done"].includes(splitFm(t2)[0].status)) {
+      tasks = tasks.concat(tasksFrom(sec(splitFm(t2)[1], "次のアクション"), "思想を書く一年", "思想を書く一年", today));
+      const t3 = files["03_Projects/思想を書く一年/創作の始め方と公開先.md"];
+      if (t3) tasks = tasks.concat(tasksFrom(sec(splitFm(t3)[1], "まさとが決めること"), "創作の始め方と公開先", "思想を書く一年", today));
+    }
+    tasks = tasks.filter(t => !t.text.includes("⏸"));
     const seen = new Set();
     Object.keys(files).filter(p => p.startsWith("03_Projects/第9回宮城ユネスコ子どもキャンプ/")).sort().forEach(p => {
       for (const t of tasksFrom(files[p], stem(p), "キャンプ", today)) {
@@ -233,6 +237,7 @@
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
     /^99_System\/reflect-app\/(quotes|terms|brainvault)\.json$/,
+    /^99_System\/reflect-app\/inbox\/[^/]+\.json$/,
   ];
   async function gh(cfg, path, accept) {
     const r = await fetch(API + path, { headers: { Authorization: "Bearer " + cfg.token, Accept: accept || "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, cache: "no-store" });
@@ -246,6 +251,8 @@
     const [commit] = await gh(cfg, `/repos/${cfg.repo}/commits?per_page=1`);
     const tree = await gh(cfg, `/repos/${cfg.repo}/git/trees/${commit.sha}?recursive=1`);
     const entries = tree.tree.filter(e => e.type === "blob" && WANT.some(re => re.test(e.path)));
+    const pages = {};  // Notion の本文（開いたときに読む）
+    for (const e of tree.tree) { const m = e.type === "blob" && e.path.match(/^99_System\/reflect-app\/pages\/([0-9a-f]{32})\.md$/); if (m) pages[m[1]] = e.sha; }
     const blobs = cache.blobs || {};
     const next = {};
     const todo = entries.filter(e => !(e.sha in blobs));
@@ -263,7 +270,7 @@
     const files = {};
     for (const e of entries) { files[e.path] = blobs[e.sha].replace(/\r\n?/g, "\n"); next[e.sha] = blobs[e.sha]; }
     cache.blobs = next;
-    return { files, commitDate: commit.commit && (commit.commit.committer || commit.commit.author).date, sha: commit.sha };
+    return { files, pages, commitDate: commit.commit && (commit.commit.committer || commit.commit.author).date, sha: commit.sha };
   }
   function build(files, meta) {
     const today = todayJST();
@@ -280,7 +287,26 @@
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
       terms: items("terms"),
       brain: items("brainvault"),
+      pages: meta.pages || {},
+      inbox: Object.keys(files).filter(p => p.startsWith("99_System/reflect-app/inbox/")).sort().map(p => {
+        try { const j = JSON.parse(files[p]); return { file: p.split("/").pop(), events: j.events || [] }; } catch (e) { return { file: p.split("/").pop(), events: [] }; }
+      }),
     };
   }
-  global.Vault = { load, build, checkAccess, todayJST, daysBetween, addDays };
+  /* ---------- 本文を読む・入力を送る ---------- */
+  async function blob(cfg, sha) {
+    return (await gh(cfg, `/repos/${cfg.repo}/git/blobs/${sha}`, "application/vnd.github.raw")).replace(/\r\n?/g, "\n");
+  }
+  async function putFile(cfg, path, text, message) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
+    const r = await fetch(API + `/repos/${cfg.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, {
+      method: "PUT", cache: "no-store",
+      headers: { Authorization: "Bearer " + cfg.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+      body: JSON.stringify({ message, content: btoa(bin) }),
+    });
+    if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }
+  global.Vault = { load, build, checkAccess, blob, putFile, todayJST, daysBetween, addDays };
 })(window);
