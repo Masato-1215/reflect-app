@@ -665,9 +665,10 @@ function viewBrain(){
   if (!all.length) return `<p class="empty">まだレポートが書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const genres = [...new Set(all.map(r => r.g).filter(Boolean))].sort();
   const base = all.filter(r => !bGenre || r.g === bGenre);
-  const shown = base.filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : !r.read));
+  const shown = base.filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : bFilter === "read" ? r.read : !r.read));
   let h = `<div class="pick"><div class="filters" role="group" aria-label="レポートの絞り込み">
     <button type="button" data-bf="unread" aria-pressed="${bFilter==="unread"}">未読 ${base.filter(r=>!r.read).length}</button>
+    <button type="button" data-bf="read" aria-pressed="${bFilter==="read"}">読了 ${base.filter(r=>r.read).length}</button>
     <button type="button" data-bf="fav" aria-pressed="${bFilter==="fav"}">お気に入り ${base.filter(r=>r.fav).length}</button>
     <button type="button" data-bf="all" aria-pressed="${bFilter==="all"}">すべて ${base.length}</button></div>
     <select id="b-genre" aria-label="ジャンル"><option value="">すべてのジャンル</option>${genres.map(g => `<option${g===bGenre?" selected":""}>${esc(g)}</option>`).join("")}</select></div>`;
