@@ -132,6 +132,7 @@ span.wl{color:inherit;font-weight:500}
 /* 用語・Brain Vault */
 .pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sortbtn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.search{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;margin:0 0 10px}
 .pick select{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;max-width:100%}
 .terms{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .term{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
@@ -592,7 +593,7 @@ function viewTerms(){
   if (!all.length) return `<p class="empty">まだ用語が書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const today = jstToday();
   const fields = [...new Set(all.map(t => t.f).filter(Boolean))].sort();
-  const base = all.filter(t => !tField || t.f === tField);
+  const base = all.filter(t => (!tField || t.f === tField) && hits(tQ, t.t, t.f));
   const shown = byDate(base).filter(t => tFilter === "all" || (tFilter === "ok" ? t.ok : !t.ok));
   // おさらい：4日以上前で、まだ覚えていない用語から日替わりで3つ
   const older = all.filter(t => !t.ok && t.d && daysBetween(t.d, today) >= 4);
@@ -601,7 +602,7 @@ function viewTerms(){
   while (review.length < 3 && pool.length) review.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   let h = "";
   if (review.length) h += `<div class="sec-h"><h2>今日のおさらい</h2><span class="n">少し前の用語から</span></div><div class="terms">${review.map(termRow).join("")}</div>`;
-  h += `<div class="pick" style="margin-top:8px"><div class="filters" role="group" aria-label="用語の絞り込み">
+  h += searchBox("t-q", tQ, "用語・分野で検索") + `<div class="pick" style="margin-top:8px"><div class="filters" role="group" aria-label="用語の絞り込み">
     <button type="button" data-tf="todo" aria-pressed="${tFilter==="todo"}">まだ ${base.filter(t=>!t.ok).length}</button>
     <button type="button" data-tf="ok" aria-pressed="${tFilter==="ok"}">覚えた ${base.filter(t=>t.ok).length}</button>
     <button type="button" data-tf="all" aria-pressed="${tFilter==="all"}">すべて ${base.length}</button></div>
@@ -660,7 +661,10 @@ function viewReport(id){
     ${bodyHTML(id)}
     <div class="actbar"><a href="${esc(notionUrl(id))}" target="_blank" rel="noopener">Notion で開く</a><span class="tg">${togBtn("brain", id, "fav", r.fav, "お気に入り", "fav")}${togBtn("brain", id, "read", r.read, "読了")}</span></div></div>`;
 }
-let bFilter = "unread", bGenre = "";
+let bFilter = "unread", bGenre = "", bQ = "", tQ = "";
+const norm = x => String(x || "").normalize("NFKC").toLowerCase();
+const hits = (q, ...fs) => { const ws = norm(q).split(/\s+/).filter(Boolean); if (!ws.length) return true; const hay = norm(fs.join(" ")); return ws.every(w => hay.includes(w)); };
+const searchBox = (id, q, ph) => `<input type="search" id="${id}" class="search" value="${esc(q)}" placeholder="${ph}" aria-label="${ph}" enterkeyhint="search" autocomplete="off">`;
 let dSort = (() => { try { return localStorage.getItem("saikai-dsort") === "asc" ? "asc" : "desc"; } catch (e) { return "desc"; } })();
 const byDate = xs => xs.slice().sort((a, b) => { if (!a.d || !b.d) return (a.d ? 0 : 1) - (b.d ? 0 : 1); const c = a.d.localeCompare(b.d); return dSort === "asc" ? c : -c; });
 const sortBtn = () => `<button type="button" class="sortbtn" data-sort aria-label="日付の並び順を切り替え">${dSort === "asc" ? "古い順 ↑" : "新しい順 ↓"}</button>`;
@@ -668,9 +672,9 @@ function viewBrain(){
   const B = DATA.brain || {items: []}, O = overlay(), all = B.items.map(r => withFlags("brain", r, O));
   if (!all.length) return `<p class="empty">まだレポートが書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const genres = [...new Set(all.map(r => r.g).filter(Boolean))].sort();
-  const base = all.filter(r => !bGenre || r.g === bGenre);
+  const base = all.filter(r => (!bGenre || r.g === bGenre) && hits(bQ, r.t, r.sum, r.kw, r.g));
   const shown = byDate(base).filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : bFilter === "read" ? r.read : !r.read));
-  let h = `<div class="pick"><div class="filters" role="group" aria-label="レポートの絞り込み">
+  let h = searchBox("b-q", bQ, "タイトル・要約・キーワードで検索") + `<div class="pick"><div class="filters" role="group" aria-label="レポートの絞り込み">
     <button type="button" data-bf="unread" aria-pressed="${bFilter==="unread"}">未読 ${base.filter(r=>!r.read).length}</button>
     <button type="button" data-bf="read" aria-pressed="${bFilter==="read"}">読了 ${base.filter(r=>r.read).length}</button>
     <button type="button" data-bf="fav" aria-pressed="${bFilter==="fav"}">お気に入り ${base.filter(r=>r.fav).length}</button>
@@ -764,6 +768,18 @@ document.addEventListener("click", e => {
   if (e.target.id === "forget"){ ls.del(CFG_KEY); ls.del(BLOB_KEY); ls.del(CACHE_KEY); DATA = null; location.hash = "setup"; route(); return; }
 });
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
+const onSearch = e => {
+  const id = e.target.id;
+  if (id !== "b-q" && id !== "t-q") return;
+  if (e.type === "input" && e.isComposing) return; // 日本語変換中は確定まで待つ
+  if (id === "b-q") bQ = e.target.value; else tQ = e.target.value;
+  const pos = e.target.selectionStart;
+  route();
+  const el = document.getElementById(id);
+  if (el){ el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {} }
+};
+document.addEventListener("input", onSearch);
+document.addEventListener("compositionend", onSearch);
 document.addEventListener("change", e => {
   if (e.target.id === "t-field"){ tField = e.target.value; route(); }
   if (e.target.id === "b-genre"){ bGenre = e.target.value; route(); }
