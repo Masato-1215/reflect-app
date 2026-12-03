@@ -138,6 +138,19 @@
     });
   }
 
+  /* ---------- ネタ帳 ---------- */
+  function collectNeta(files, qtitles) {
+    return Object.keys(files).filter(p => p.startsWith("06_Thoughts/Neta/") && !stem(p).startsWith("_")).sort().map(p => {
+      const [fm, body] = splitFm(files[p]);
+      if (fm.type === "system") return null;
+      const str = v => typeof v === "string" ? v : "";
+      const story = sec(body, "話").trim() || body.replace(/^# .*\n/, "").trim();
+      return { title: stem(p), kind: str(fm.kind) || "面白い話", d: str(fm.created).slice(0, 10),
+        text: plain(story).slice(0, 160), use: plain(sec(body, "どこで使えそうか")),
+        md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
+    }).filter(Boolean);
+  }
+
   /* ---------- 今日の再会の材料 ---------- */
   function hashId(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function collectReunion(files, qtitles, quotes) {
@@ -233,6 +246,7 @@
     /^03_Projects\/第9回宮城ユネスコ子どもキャンプ\/.*\.md$/,
     /^06_Thoughts\/Questions\/.*\.md$/,
     /^06_Thoughts\/Memos\/.*\.md$/,
+    /^06_Thoughts\/Neta\/.*\.md$/,
     /^06_Thoughts\/Reviews\/.*\.md$/,
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
@@ -282,6 +296,7 @@
       generated: meta.commitDate || "", today, commit: (meta.sha || "").slice(0, 7),
       tasks: collectTasks(files, today),
       questions: collectQuestions(files, qtitles),
+      neta: collectNeta(files, qtitles),
       reunion: collectReunion(files, qtitles, quotes),
       reviews: collectDocs(files, "06_Thoughts/Reviews", "review", qtitles),
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
