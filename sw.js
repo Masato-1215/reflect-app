@@ -1,5 +1,5 @@
 // 画面のファイルだけをキャッシュする（vault の中身は localStorage 側。GitHub への通信はキャッシュしない）
-const CACHE = "saikai-shell-v7";
+const CACHE = "saikai-shell-v8";
 const SHELL = ["./", "index.html", "vault.js", "marked.min.js", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

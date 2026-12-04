@@ -292,13 +292,19 @@ function queue(ev){
 }
 async function flush(){
   clearTimeout(flushTimer);
-  const out = ls.get(OUT_KEY, []), c = cfg();
-  if (!out.length || sending || !c) return;
+  const all = ls.get(OUT_KEY, []), c = cfg();
+  if (!all.length || sending || !c) return;
+  // 一度送りかけた束（file が付いている）は、その束だけで送り直す。あとから足した入力は次の束にする
+  const out = all.filter(e => (e.file || "") === (all[0].file || ""));
   sending = true; paintSync();
   const now = new Date(), stamp = now.toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
-  const file = `${stamp}-${Math.random().toString(36).slice(2, 6)}.json`;
+  // 送り直しでも同じファイル名にする（前回の送信が届いていたのに返事を受け取れなかったとき、二重に入らないように）
+  const file = out[0].file || `${stamp}-${Math.random().toString(36).slice(2, 6)}.json`;
+  ls.set(OUT_KEY, ls.get(OUT_KEY, []).map(e => out.some(o => o.uid === e.uid) ? {...e, file} : e));
   try{
-    await Vault.putFile(c, "99_System/reflect-app/inbox/" + file, JSON.stringify({v: 1, at: now.toISOString(), events: out}, null, 1) + "\n", `再会帳から入力（${out.length}件）`);
+    try{
+      await Vault.putFile(c, "99_System/reflect-app/inbox/" + file, JSON.stringify({v: 1, at: now.toISOString(), events: out.map(({file, ...e}) => e)}, null, 1) + "\n", `再会帳から入力（${out.length}件）`);
+    }catch(e){ if (e.status !== 422) throw e; }  // 422＝同じファイルがもうある（前回届いていた）
     const sentIds = new Set(out.map(e => e.uid));
     ls.set(OUT_KEY, ls.get(OUT_KEY, []).filter(e => !sentIds.has(e.uid)));
     const sent = ls.get(SENT_KEY, []); sent.push({file, at: now.toISOString(), events: out}); ls.set(SENT_KEY, sent);
