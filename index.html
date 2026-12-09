@@ -398,14 +398,13 @@ async function saveSetup(form){
 /* ---------- 今日の再会 ---------- */
 function hashStr(s){ let h = 2166136261; for (const c of s){ h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-// 2026-12-09 まさとの依頼「再会をなるべく quote から」：3枚とも Quote Vault から。45日以内に会っていない言葉が尽きたときだけ、読書メモ・Kindle・自分のメモから補う
+// 2026-12-09 まさとの依頼「再会は Quote Vault からに固定」：3枚とも Quote Vault から。45日以内に会っていない言葉が尽きたら、いちばん前に会った言葉から選び直す
 const favW = it => it.fav === "★★★" ? 3 : it.fav === "★★☆" ? 2 : 1;
 const SLOTS = [
   {key:"q1", kinds:["quote"], weight: favW},
   {key:"q2", kinds:["quote"], weight: favW},
   {key:"q3", kinds:["quote"], weight: favW},
 ];
-const FALLBACK = ["book", "kindle", "mine", "memo"];
 function pick(pool, r, hist, today, weight){
   const fresh = pool.filter(it => !hist[it.id] || daysBetween(hist[it.id], today) > 45);
   const cand = fresh.length ? fresh : pool;
@@ -429,10 +428,7 @@ function todaysPicks(){
   for (const s of SLOTS){
     const taken = new Set(items.map(it => it.id));
     let pool = DATA.reunion.filter(it => s.kinds.includes(it.kind) && !taken.has(it.id));
-    if (!pool.some(fresh)){
-      const alt = DATA.reunion.filter(it => FALLBACK.includes(it.kind) && !taken.has(it.id));
-      if (alt.some(fresh)) pool = alt;
-    }
+    if (pool.length && !pool.some(fresh)){ const oldest = pool.map(it => hist[it.id] || "").sort()[0]; pool = pool.filter(it => (hist[it.id] || "") <= oldest); }
     if (pool.length) items.push(pick(pool, r, hist, today, s.weight));
   }
   items.forEach(it => hist[it.id] = today);
@@ -445,10 +441,8 @@ function drawOne(){
   const hist = ls.get("reunion-hist", {});
   const day = ls.get("reunion-day", {date: today, ids: []});
   const shown = new Set(day.ids);
-  const all = DATA.reunion.filter(it => !shown.has(it.id));
-  if (!all.length) return;
-  const quotes = all.filter(it => it.kind === "quote" && (!hist[it.id] || daysBetween(hist[it.id], today) > 45));
-  const pool = quotes.length ? quotes : all;
+  const pool = DATA.reunion.filter(it => it.kind === "quote" && !shown.has(it.id));
+  if (!pool.length) return;
   const it = pick(pool, Math.random, hist, today, favW);
   hist[it.id] = today; day.ids.push(it.id);
   ls.set("reunion-hist", hist); ls.set("reunion-day", day);
