@@ -24,7 +24,7 @@
 </body>
 </html>
 <style>
-/* Layout: one narrow reading column, sticky date header, fixed five-tab bar at the bottom (thumb reach). */
+/* Layout: one narrow reading column, sticky date header, fixed four-tab bar at the bottom (今日/書く/読む/棚, thumb reach). Sub-views switch by in-page segments. */
 :root{
   --bg:#eef0ec; --surface:#fbfcf9; --ink:#1c2226; --muted:#5d676d; --line:#d5dad4;
   --accent:#2f4f86; --accent-soft:#dfe6f2; --late:#b4412f; --late-soft:#f6e1dc; --soon:#8a6413; --soon-soft:#f3ead3;
@@ -134,6 +134,16 @@ span.wl{color:inherit;font-weight:500}
 .sortbtn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
 .search{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;margin:0 0 10px}
 .pick select{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;max-width:100%}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg button{border:none;background:none;border-radius:999px;padding:7px 4px;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button small{font-weight:500;font-size:11px;opacity:.75}
+.seg.c2{grid-template-columns:repeat(2,1fr)}
+.seg.c4{grid-template-columns:repeat(4,1fr)}
+.seg.c4 button{font-size:12.5px;padding:7px 2px}
+.todaylink{display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-decoration:none;color:inherit}
+.todaylink .go{color:var(--accent);font-size:12.5px;white-space:nowrap}
+.pick .cnt{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
 .terms{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .term{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .term:first-child{border-top:none}
@@ -178,8 +188,8 @@ span.wl{color:inherit;font-weight:500}
 /* tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
-nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);height:var(--tabh)}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--muted);font-size:10.5px;white-space:nowrap;font-weight:700;letter-spacing:.04em}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--tabh)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--muted);font-size:11.5px;white-space:nowrap;font-weight:700;letter-spacing:.04em}
 nav.tabs a svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs a[aria-current="page"]{color:var(--accent)}
 .status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
@@ -212,14 +222,10 @@ body{margin:0}
 </div>
 
 <nav class="tabs" aria-label="画面の切り替え"><div class="in">
-  <a href="#today" data-tab="today"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>再会</a>
-  <a href="#tasks" data-tab="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>タスク</a>
-  <a href="#questions" data-tab="questions"><svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><circle cx="12" cy="18" r=".6"/><circle cx="12" cy="12" r="9"/></svg>問い</a>
-  <a href="#neta" data-tab="neta"><svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4 3v-3H6a2 2 0 0 1-2-2z"/><path d="M9 9.5h.01M12 9.5h.01M15 9.5h.01"/></svg>ネタ</a>
-  <a href="#reviews" data-tab="reviews"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>週次</a>
-  <a href="#money" data-tab="money"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="m5 15 4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg>投資</a>
-  <a href="#terms" data-tab="terms"><svg viewBox="0 0 24 24"><path d="M6 4h10l3 3v13H6z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>用語</a>
-  <a href="#brain" data-tab="brain"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6 1.5A3 3 0 0 0 4 9.5a3 3 0 0 0 1 4.5 3 3 0 0 0 3 4.5 2.5 2.5 0 0 0 4 .5z"/><path d="M12 5a3 3 0 0 1 5.6 1.5A3 3 0 0 1 20 9.5a3 3 0 0 1-1 4.5 3 3 0 0 1-3 4.5 2.5 2.5 0 0 1-4 .5z"/><path d="M12 5v14"/></svg>Brain</a>
+  <a href="#today" data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>今日</a>
+  <a href="#write" data-tab="write"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>書く</a>
+  <a href="#read" data-tab="read"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6 1.5A3 3 0 0 0 4 9.5a3 3 0 0 0 1 4.5 3 3 0 0 0 3 4.5 2.5 2.5 0 0 0 4 .5z"/><path d="M12 5a3 3 0 0 1 5.6 1.5A3 3 0 0 1 20 9.5a3 3 0 0 1-1 4.5 3 3 0 0 1-3 4.5 2.5 2.5 0 0 1-4 .5z"/><path d="M12 5v14"/></svg>読む</a>
+  <a href="#shelf" data-tab="shelf"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 20V9M10 20V5M14 20v-9M18 20V7"/></svg>棚</a>
 </div></nav>
 
 <script>
@@ -473,11 +479,62 @@ function cardHTML(it){
     <p class="quote${long}">${esc(it.text)}</p>${full}
     <div class="src"><span>${esc(it.label)}</span></div></article>`;
 }
+function dailyPick(xs, n, seed){
+  const pool = xs.slice(), rnd = seeded(seed), out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return out;
+}
 function viewToday(){
+  const today = jstToday();
   const items = todaysPicks();
-  let h = `<p class="lede">Quote Vault の言葉から、毎日3つ。45日以内に会ったものは避けて選んでいます。</p>`;
+  let h = `<div class="sec-h" style="margin-top:0"><h2>今日の再会</h2><span class="n">Quote Vault から3つ</span></div>`;
   h += items.map(cardHTML).join("");
   h += `<button class="more" id="more" type="button">もう一枚めくる</button>`;
+  // 用語おさらい（読む＞用語 と同じ選び方）
+  const O = overlay();
+  const terms = ((DATA.terms || {}).items || []).map(t => withFlags("terms", t, O));
+  const older = terms.filter(t => !t.ok && t.d && daysBetween(t.d, today) >= 4);
+  const review = dailyPick(older, 3, "terms" + today);
+  if (review.length) h += `<div class="sec-h"><h2>用語のおさらい</h2><a class="n" href="#terms">用語を全部見る ›</a></div><div class="terms">${review.map(termRow).join("")}</div>`;
+  // 知識カード数枚（日替わり。お気に入りは出やすく）
+  const cards = ((DATA.cards || {}).items || []).map(c => withFlags("cards", c, O));
+  if (cards.length){
+    const weighted = cards.flatMap(c => c.fav ? [c, c] : [c]);
+    const seen = new Set(), picks = [];
+    for (const c of dailyPick(weighted, weighted.length, "cards" + today)){ if (!seen.has(c.id)){ seen.add(c.id); picks.push(c); } if (picks.length >= 3) break; }
+    h += `<div class="sec-h"><h2>知識カード</h2><a class="n" href="#cards">検索・絞り込み ›</a></div>`
+      + picks.map(c => `<article class="card"><a class="bv" href="#card/${encodeURIComponent(c.t)}">
+        <div class="kind">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.fav ? `<span class="chip soon">お気に入り</span>` : ""}</div>
+        <p class="bt">${esc(c.t)}</p>${c.what ? `<p class="bsum">${esc(c.what)}</p>` : ""}
+        <p class="kw">『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}</p><span class="open">読む ›</span></a></article>`).join("");
+  }
+  // 期限（すぎた・2週間以内を数件だけ。全件は棚＞タスク）
+  const ts = (DATA.tasks || []).filter(t => t.due && t.days <= 14).sort((a, b) => a.days - b.days);
+  if (ts.length){
+    const late = ts.filter(t => t.days < 0).length;
+    h += `<div class="sec-h"><h2>期限</h2><a class="n" href="#tasks">タスクを全部見る ›</a></div><div class="tasks">`
+      + ts.slice(0, 5).map(t => {
+          const [,m,d] = t.due.split("-").map(Number);
+          const chip = t.days < 0 ? `<span class="chip late">${-t.days}日すぎ（${m}/${d}）</span>` : t.days === 0 ? `<span class="chip soon">今日まで</span>` : `<span class="chip soon">あと${t.days}日（${m}/${d}）</span>`;
+          return `<div class="task${t.days < 0 ? " late" : ""}"><span class="box" aria-hidden="true"></span><div style="min-width:0"><p class="tt">${esc(t.text.replace(/（〜\d{1,2}\/\d{1,2}）/, ""))}</p><div class="meta">${chip}<span>${esc(t.page)}</span></div></div></div>`;
+        }).join("") + `</div>`
+      + (ts.length > 5 ? `<p class="status">ほか ${ts.length - 5} 件（期限をすぎた ${late} 件）</p>` : "");
+  }
+  // 新着（最新の週次レビュー・投資レポート）
+  const news = [];
+  const rv = (DATA.reviews || []).find(d => d.weekly) || (DATA.reviews || [])[0];
+  if (rv) news.push({kind: "reviews", d: rv, label: "週次レビュー"});
+  const rp = (DATA.reports || [])[0];
+  if (rp) news.push({kind: "money", d: rp, label: "投資レポート"});
+  if (news.length){
+    h += `<div class="sec-h"><h2>新着</h2></div><div class="rows">` + news.map(({kind, d, label}) => {
+      const list = kind === "reviews" ? DATA.reviews : DATA.reports;
+      const sub = d.range || (d.date ? fmtDate(d.date) : "");
+      return `<button class="row" type="button" data-doc="${kind}-${list.indexOf(d)}">
+        <span class="rt"><span>${esc(label)}：${esc(kind === "reviews" && d.weekly ? d.file.replace("-W", "年 第") + "週" : d.title.replace(/（\d{4}-\d{2}-\d{2}[^）]*）/, ""))}</span><small>${esc(sub)}</small></span>
+        ${d.lead ? `<p class="lead">${esc(d.lead)}</p>` : ""}</button>`;
+    }).join("") + `</div>`;
+  }
   return h;
 }
 
@@ -645,7 +702,7 @@ function viewTerms(){
   const today = jstToday();
   const fields = [...new Set(all.map(t => t.f).filter(Boolean))].sort();
   const base = all.filter(t => (!tField || t.f === tField) && hits(tQ, t.t, t.f));
-  const shown = byDate(base).filter(t => tFilter === "all" || (tFilter === "ok" ? t.ok : !t.ok));
+  const shown = sortItems(base.filter(t => tFilter === "all" || (tFilter === "ok" ? t.ok : !t.ok)), t => t.t, t => t.f || "");
   // おさらい：4日以上前で、まだ覚えていない用語から日替わりで3つ
   const older = all.filter(t => !t.ok && t.d && daysBetween(t.d, today) >= 4);
   const rnd = seeded("terms" + today), review = [];
@@ -657,9 +714,8 @@ function viewTerms(){
     <button type="button" data-tf="todo" aria-pressed="${tFilter==="todo"}">まだ ${base.filter(t=>!t.ok).length}</button>
     <button type="button" data-tf="ok" aria-pressed="${tFilter==="ok"}">覚えた ${base.filter(t=>t.ok).length}</button>
     <button type="button" data-tf="all" aria-pressed="${tFilter==="all"}">すべて ${base.length}</button></div>
-    <select id="t-field" aria-label="分野"><option value="">すべての分野</option>${fields.map(f => `<option${f===tField?" selected":""}>${esc(f)}</option>`).join("")}</select>${sortBtn()}</div>`;
-  const days = [...new Set(shown.map(t => t.d))];
-  h += days.map(d => { const ts = shown.filter(t => t.d === d); return dayHead(d, ts.length) + `<div class="terms">${ts.map(termRow).join("")}</div>`; }).join("") || `<p class="empty">ここに入る用語はありません。</p>`;
+    <select id="t-field" aria-label="分野"><option value="">すべての分野</option>${fields.map(f => `<option${f===tField?" selected":""}>${esc(f)}</option>`).join("")}</select>${sortSelect("分野順")}<span class="cnt">${shown.length}件</span></div>`;
+  h += listHTML(shown, termRow, t => t.f || "", "terms") || `<p class="empty">ここに入る用語はありません。</p>`;
   return h + exportedNote(T, "用語");
 }
 const PAGE_KEY = "saikai-pages", bodyMem = {};
@@ -690,10 +746,10 @@ function togBtn(kind, id, field, on, label, cls){
 }
 function viewTerm(id){
   const base = ((DATA.terms || {}).items || []).find(t => t.id === id);
-  if (!base) return viewTerms();
+  if (!base) return viewLibrary();
   const t = withFlags("terms", base, overlay());
   const m = t.t.match(/^(.*?)\s*[(（]([A-Za-z][^()（）]*)[)）]\s*$/);
-  return `<div class="reader"><button class="back" type="button" data-back="terms">‹ 用語の一覧</button>
+  return `<div class="reader"><button class="back" type="button" data-back="library">‹ 用語の一覧</button>
     <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">${esc(t.f)}</span>${t.d ? `<span class="chip plain">${esc(fmtDate(t.d))}</span>` : ""}</div>
     <h1 class="rtitle">${esc(m ? m[1] : t.t)}</h1>${m ? `<p class="eyebrow" style="margin:0">${esc(m[2])}</p>` : ""}
     ${bodyHTML(id)}
@@ -701,11 +757,11 @@ function viewTerm(id){
 }
 function viewReport(id){
   const base = ((DATA.brain || {}).items || []).find(r => r.id === id);
-  if (!base) return viewBrain();
+  if (!base) return viewLibrary();
   const r = withFlags("brain", base, overlay());
   const i = r.t.search(/[:：]/);
   const head = i > 0 ? r.t.slice(0, i) : r.t, sub = i > 0 ? r.t.slice(i + 1) : "";
-  return `<div class="reader"><button class="back" type="button" data-back="brain">‹ レポートの一覧</button>
+  return `<div class="reader"><button class="back" type="button" data-back="library">‹ レポートの一覧</button>
     <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">${esc(r.g)}</span>${r.d ? `<span class="chip plain">${esc(fmtDate(r.d))}${r.slot ? " " + esc(r.slot) : ""}</span>` : ""}</div>
     <h1 class="rtitle">${esc(head)}</h1>${sub ? `<p class="bs" style="color:var(--muted);margin:0">${esc(sub)}</p>` : ""}
     ${r.sum ? `<p class="sumbox">${esc(r.sum)}</p>` : ""}
@@ -719,18 +775,40 @@ const searchBox = (id, q, ph) => `<input type="search" id="${id}" class="search"
 let dSort = (() => { try { return localStorage.getItem("saikai-dsort") === "asc" ? "asc" : "desc"; } catch (e) { return "desc"; } })();
 const byDate = xs => xs.slice().sort((a, b) => { if (!a.d || !b.d) return (a.d ? 0 : 1) - (b.d ? 0 : 1); const c = a.d.localeCompare(b.d); return dSort === "asc" ? c : -c; });
 const sortBtn = () => `<button type="button" class="sortbtn" data-sort aria-label="日付の並び順を切り替え">${dSort === "asc" ? "古い順 ↑" : "新しい順 ↓"}</button>`;
+let libSort = (() => { try { return localStorage.getItem("saikai-libsort") || "new"; } catch (e) { return "new"; } })();
+let shuffleSeed = 1;
+function sortItems(xs, name, group){
+  const a = xs.slice();
+  if (libSort === "name") return a.sort((x, y) => name(x).localeCompare(name(y), "ja"));
+  if (libSort === "group") return a.sort((x, y) => group(x).localeCompare(group(y), "ja") || name(x).localeCompare(name(y), "ja"));
+  if (libSort === "random"){ const r = seeded("lib-shuffle-" + shuffleSeed); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  return a.sort((x, y) => { if (!x.d || !y.d) return (x.d ? 0 : 1) - (y.d ? 0 : 1); const c = x.d.localeCompare(y.d) || name(x).localeCompare(name(y), "ja"); return libSort === "old" ? c : -c; });
+}
+const sortSelect = groupLabel => `<select id="lib-sort" aria-label="並び替え">${[["new","新しい順"],["old","古い順"],["name","名前順"],["group",groupLabel],["random","ランダム"]].map(([v, l]) => `<option value="${v}"${libSort === v ? " selected" : ""}>${l}</option>`).join("")}</select>${libSort === "random" ? `<button type="button" class="sortbtn" data-shuffle>シャッフル</button>` : ""}`;
+function listHTML(shown, render, groupKey, wrap){
+  if (!shown.length) return "";
+  const wrapAll = items => wrap ? `<div class="${wrap}">${items.map(render).join("")}</div>` : items.map(render).join("");
+  if (libSort !== "new" && libSort !== "old" && libSort !== "group") return wrapAll(shown);
+  const keyOf = libSort === "group" ? groupKey : (x => x.d || "");
+  const keys = [...new Set(shown.map(keyOf))];
+  return keys.map(k => {
+    const items = shown.filter(x => keyOf(x) === k);
+    const head = libSort === "group" ? `<div class="sec-h"><h2>${esc(k || "その他")}</h2><span class="n">${items.length}件</span></div>` : (k ? dayHead(k, items.length) : "");
+    return head + wrapAll(items);
+  }).join("");
+}
 function viewBrain(){
   const B = DATA.brain || {items: []}, O = overlay(), all = B.items.map(r => withFlags("brain", r, O));
   if (!all.length) return `<p class="empty">まだレポートが書き出されていません。今夜の自動整理のあとに出ます。</p>`;
   const genres = [...new Set(all.map(r => r.g).filter(Boolean))].sort();
   const base = all.filter(r => (!bGenre || r.g === bGenre) && hits(bQ, r.t, r.sum, r.kw, r.g));
-  const shown = byDate(base).filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : bFilter === "read" ? r.read : !r.read));
+  const shown = sortItems(base.filter(r => bFilter === "all" || (bFilter === "fav" ? r.fav : bFilter === "read" ? r.read : !r.read)), r => r.t, r => r.g || "");
   let h = searchBox("b-q", bQ, "タイトル・要約・キーワードで検索") + `<div class="pick"><div class="filters" role="group" aria-label="レポートの絞り込み">
     <button type="button" data-bf="unread" aria-pressed="${bFilter==="unread"}">未読 ${base.filter(r=>!r.read).length}</button>
     <button type="button" data-bf="read" aria-pressed="${bFilter==="read"}">読了 ${base.filter(r=>r.read).length}</button>
     <button type="button" data-bf="fav" aria-pressed="${bFilter==="fav"}">お気に入り ${base.filter(r=>r.fav).length}</button>
     <button type="button" data-bf="all" aria-pressed="${bFilter==="all"}">すべて ${base.length}</button></div>
-    <select id="b-genre" aria-label="ジャンル"><option value="">すべてのジャンル</option>${genres.map(g => `<option${g===bGenre?" selected":""}>${esc(g)}</option>`).join("")}</select>${sortBtn()}</div>`;
+    <select id="b-genre" aria-label="ジャンル"><option value="">すべてのジャンル</option>${genres.map(g => `<option${g===bGenre?" selected":""}>${esc(g)}</option>`).join("")}</select>${sortSelect("ジャンル順")}<span class="cnt">${shown.length}件</span></div>`;
   const card = r => {
     const i = r.t.search(/[:：]/);
     const head = i > 0 ? r.t.slice(0, i) : r.t, sub = i > 0 ? r.t.slice(i + 1) : "";
@@ -740,22 +818,103 @@ function viewBrain(){
       ${r.sum ? `<p class="bsum">${esc(r.sum)}</p>` : ""}${r.kw ? `<p class="kw">${esc(r.kw)}</p>` : ""}
       <span class="open">読む ›</span></a></article>`;
   };
-  const days = [...new Set(shown.map(r => r.d))];
-  h += days.map(d => { const rs = shown.filter(r => r.d === d); return dayHead(d, rs.length) + rs.map(card).join(""); }).join("") || `<p class="empty">ここに入るレポートはありません。</p>`;
+  h += listHTML(shown, card, r => r.g || "") || `<p class="empty">ここに入るレポートはありません。</p>`;
   return h + exportedNote(B, "レポート");
 }
 
+
+/* ---------- 知識タブ（カード・用語・Brain を集約。タブは増やさない） ---------- */
+let libSeg = (() => { try { return localStorage.getItem("saikai-libseg") || "cards"; } catch (e) { return "cards"; } })();
+let cFilter = "all", cTag = "", cBook = "", cQ = "";
+function viewLibrary(){
+  const n = k => ((DATA[k] || {}).items || []).length;
+  const seg = [["cards", "カード", n("cards")], ["terms", "用語", n("terms")], ["brain", "Brain", n("brain")]]
+    .map(([v, l, c]) => `<button type="button" data-seg="${v}" aria-pressed="${libSeg === v}">${l} <small>${c}</small></button>`).join("");
+  return `<div class="seg" role="group" aria-label="読むものの種類">${seg}</div>`
+    + (libSeg === "terms" ? viewTerms() : libSeg === "brain" ? viewBrain() : viewCards());
+}
+function viewCards(){
+  const C = DATA.cards || {items: []}, O = overlay(), all = C.items.map(c => withFlags("cards", c, O));
+  if (!all.length) return `<p class="empty">知識カードがまだ読み込まれていません。下の「最新にする」を押してください。</p>`;
+  const count = (xs, f) => { const m = new Map(); xs.forEach(x => f(x).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")); };
+  const tags = count(all, c => c.tags || []), books = count(all, c => c.book ? [c.book] : []);
+  const base = all.filter(c => (!cTag || (c.tags || []).includes(cTag)) && (!cBook || c.book === cBook)
+    && hits(cQ, c.t, (c.tags || []).join(" "), c.book, c.author, c.what, c.why, c.quote));
+  const shown = sortItems(base.filter(c => cFilter === "all" || c.fav), c => c.t, c => (c.tags || [])[0] || "");
+  let h = searchBox("c-q", cQ, "カード・出典・引用で検索（空白でAND）") + `<div class="pick"><div class="filters" role="group" aria-label="カードの絞り込み">
+    <button type="button" data-cf="all" aria-pressed="${cFilter === "all"}">すべて ${base.length}</button>
+    <button type="button" data-cf="fav" aria-pressed="${cFilter === "fav"}">お気に入り ${base.filter(c => c.fav).length}</button></div>
+    <select id="c-tag" aria-label="テーマ"><option value="">すべてのテーマ</option>${tags.map(([t, n]) => `<option value="${esc(t)}"${t === cTag ? " selected" : ""}>${esc(t)}（${n}）</option>`).join("")}</select>
+    <select id="c-book" aria-label="出典の本" style="max-width:220px"><option value="">すべての出典</option>${books.map(([b, n]) => `<option value="${esc(b)}"${b === cBook ? " selected" : ""}>『${esc(b)}』（${n}）</option>`).join("")}</select>
+    ${sortSelect("テーマ順")}<span class="cnt">${shown.length}件</span></div>`;
+  const card = c => `<article class="card"><a class="bv" href="#card/${encodeURIComponent(c.t)}">
+    <div class="kind">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.fav ? `<span class="chip soon">お気に入り</span>` : ""}</div>
+    <p class="bt">${esc(c.t)}</p>
+    ${c.what ? `<p class="bsum">${esc(c.what)}</p>` : ""}
+    <p class="kw">『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}</p>
+    <span class="open">読む ›</span></a></article>`;
+  h += listHTML(shown, card, c => (c.tags || [])[0] || "") || `<p class="empty">ここに入るカードはありません。検索や絞り込みを変えてみてください。</p>`;
+  return h + `<p class="status">知識カードは Obsidian の 06_Thoughts/Cards から書き出しています${C.exported ? `（最終 ${esc(C.exported)}）` : ""}。お気に入りは夜中に反映されます。</p>`;
+}
+function viewCard(title){
+  const base = ((DATA.cards || {}).items || []).find(c => c.t === title);
+  if (!base) return viewLibrary();
+  const c = withFlags("cards", base, overlay());
+  const quote = (c.quote || "").split("\n").map(l => "> " + l).join("\n");
+  return `<div class="reader"><button class="back" type="button" data-back="library">‹ 知識カードの一覧</button>
+    <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.d ? `<span class="chip plain">${esc(fmtDate(c.d))}</span>` : ""}</div>
+    <h1 class="rtitle">${esc(c.t)}</h1>
+    <div class="md">${c.what ? `<h2>何か</h2>${safe(md(c.what))}` : ""}${c.why ? `<h2>なぜ大事か</h2>${safe(md(c.why))}` : ""}${c.quote ? `<h2>出典の引用</h2>${safe(md(quote))}` : ""}</div>
+    <p class="note" style="margin-top:14px">出典：『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}${(c.rel || []).length ? `<br>関連：${c.rel.map(r => esc(r)).join("、")}` : ""}</p>
+    <div class="actbar"><span style="font-size:12.5px;color:var(--muted)">知識カード（AI作成）</span><span class="tg">${togBtn("cards", c.id, "fav", c.fav, "お気に入り", "fav")}</span></div></div>`;
+}
+
+/* ---------- 書く（問い｜ネタ）・棚（タスク｜週次｜投資｜設定） ---------- */
+let writeSeg = (() => { try { return localStorage.getItem("saikai-writeseg") || "questions"; } catch (e) { return "questions"; } })();
+let shelfSeg = (() => { try { return localStorage.getItem("saikai-shelfseg") || "tasks"; } catch (e) { return "tasks"; } })();
+function segHTML(cls, label, items, cur, attr){
+  return `<div class="seg ${cls}" role="group" aria-label="${label}">` + items.map(([v, l, c]) =>
+    `<button type="button" data-${attr}="${v}" aria-pressed="${cur === v}">${l}${c != null ? ` <small>${c}</small>` : ""}</button>`).join("") + `</div>`;
+}
+function viewWrite(){
+  const nq = (DATA.questions || []).filter(q => q.status === "open" || q.status === "exploring").length;
+  const nn = (DATA.neta || []).length;
+  return segHTML("c2", "書くものの種類", [["questions", "問い", nq], ["neta", "ネタ", nn]], writeSeg, "wseg")
+    + (writeSeg === "neta" ? viewNeta() : viewQuestions());
+}
+function viewShelf(){
+  const late = (DATA.tasks || []).filter(t => t.due && t.days < 0).length;
+  const seg = segHTML("c4", "棚の中身", [["tasks", "タスク", (DATA.tasks || []).length], ["reviews", "週次", null], ["money", "投資", null], ["setup", "設定", null]], shelfSeg, "sseg");
+  if (shelfSeg === "setup") return seg + viewSetup();
+  if (shelfSeg === "reviews" || shelfSeg === "money") return seg + viewDocs(shelfSeg);
+  return seg + (late ? `<p class="lede" style="margin-top:0">期限をすぎたタスクが ${late} 件あります。</p>` : "") + viewTasks();
+}
+
 /* ---------- routing ---------- */
-const TITLES = {today:"今日の再会", tasks:"残っているタスク", questions:"問い", neta:"ネタ帳", reviews:"週次レビュー", money:"投資レポート", terms:"用語ノート", brain:"Brain Vault", setup:"設定"};
+const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", cards:"読む", terms:"読む", brain:"読む", setup:"設定"};
+const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", read:"read", library:"read", cards:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
 function route(){
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|n|reviews|money)-(\d+)$/);
   const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
-  const tab = m ? (m[1] === "q" ? "questions" : m[1] === "n" ? "neta" : m[1]) : nm ? (nm[1] === "t" ? "terms" : "brain") : (TITLES[hash] ? hash : "today");
+  const cm = hash.match(/^card\/(.+)$/);
+  // 旧URL互換：#questions/#neta→書く、#library/#terms/#brain/#cards→読む、#tasks/#reviews/#money/#setup→棚
+  if (hash === "questions" || hash === "neta") writeSeg = hash;
+  if (hash === "tasks" || hash === "reviews" || hash === "money" || hash === "setup") shelfSeg = hash;
+  if (hash === "terms" || hash === "brain" || hash === "cards") libSeg = hash;
+  if (m && m[1] === "q") writeSeg = "questions";
+  if (m && m[1] === "n") writeSeg = "neta";
+  if (m && (m[1] === "reviews" || m[1] === "money")) shelfSeg = m[1];
+  if (nm) libSeg = nm[1] === "t" ? "terms" : "brain";
+  if (cm) libSeg = "cards";
+  const view = m ? (m[1] === "q" ? "questions" : m[1] === "n" ? "neta" : m[1])
+    : (nm || cm) ? "read"
+    : TAB_OF[hash] ? hash : "today";
+  const tab = TAB_OF[view] || "today";
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.tab === tab) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
-  $title.textContent = TITLES[tab];
+  $title.textContent = TITLES[view] || "今日";
   $date.textContent = fmtDate(jstToday());
-  if (tab === "setup" || !cfg()){
+  if (!cfg() || (view === "setup" && !DATA)){
     $title.textContent = "設定";
     $view.innerHTML = viewSetup();
     return;
@@ -767,12 +926,10 @@ function route(){
   let h = "";
   if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : m[1] === "n" ? viewNetaOne(+m[2]) : viewDoc(m[1], +m[2]);
   else if (nm) h = nm[1] === "t" ? viewTerm(nm[2]) : viewReport(nm[2]);
-  else if (tab === "tasks") h = viewTasks();
-  else if (tab === "questions") h = viewQuestions();
-  else if (tab === "neta") h = viewNeta();
-  else if (tab === "reviews" || tab === "money") h = viewDocs(tab);
-  else if (tab === "terms") h = viewTerms();
-  else if (tab === "brain") h = viewBrain();
+  else if (cm) h = viewCard(decodeURIComponent(cm[1]));
+  else if (tab === "write") h = viewWrite();
+  else if (tab === "shelf") h = viewShelf();
+  else if (tab === "read") h = viewLibrary();
   else h = viewToday();
   const gen = DATA.generated ? new Date(DATA.generated).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
   h += `<p class="status" id="load-status">${esc(loading)}</p><p class="status" id="sync">${syncHTML()}</p>`;
@@ -804,13 +961,22 @@ document.addEventListener("click", e => {
   if (bf){ bFilter = bf.dataset.bf; route(); return; }
   const nk = e.target.closest("[data-nk]");
   if (nk){ nKind = nk.dataset.nk; route(); return; }
+  const seg = e.target.closest("[data-seg]");
+  if (seg){ libSeg = seg.dataset.seg; try { localStorage.setItem("saikai-libseg", libSeg); } catch (err) {} route(); return; }
+  const wseg = e.target.closest("[data-wseg]");
+  if (wseg){ writeSeg = wseg.dataset.wseg; try { localStorage.setItem("saikai-writeseg", writeSeg); } catch (err) {} if (location.hash !== "#write") location.hash = "write"; route(); return; }
+  const sseg = e.target.closest("[data-sseg]");
+  if (sseg){ shelfSeg = sseg.dataset.sseg; try { localStorage.setItem("saikai-shelfseg", shelfSeg); } catch (err) {} if (location.hash !== "#shelf") location.hash = "shelf"; route(); return; }
+  const cf = e.target.closest("[data-cf]");
+  if (cf){ cFilter = cf.dataset.cf; route(); return; }
+  if (e.target.closest("[data-shuffle]")){ shuffleSeed++; route(); return; }
   if (e.target.closest("[data-sort]")){ dSort = dSort === "asc" ? "desc" : "asc"; try { localStorage.setItem("saikai-dsort", dSort); } catch (err) {} route(); return; }
   if (e.target.id === "more"){ drawOne(); return; }
   if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
   const fl = e.target.closest("[data-flag]");
   if (fl && DATA){
     const it = withFlags(fl.dataset.kind, {id: fl.dataset.id}, overlay());
-    const items = (fl.dataset.kind === "terms" ? DATA.terms : DATA.brain).items;
+    const items = (DATA[fl.dataset.kind] || {items: []}).items;
     const base = items.find(x => x.id === fl.dataset.id) || {};
     const field = fl.dataset.flag;
     const cur = field in it ? it[field] : base[field];
@@ -825,9 +991,9 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
 const onSearch = e => {
   const id = e.target.id;
-  if (id !== "b-q" && id !== "t-q" && id !== "n-q") return;
+  if (id !== "b-q" && id !== "t-q" && id !== "n-q" && id !== "c-q") return;
   if (e.type === "input" && e.isComposing) return; // 日本語変換中は確定まで待つ
-  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else nQ = e.target.value;
+  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else if (id === "c-q") cQ = e.target.value; else nQ = e.target.value;
   const pos = e.target.selectionStart;
   route();
   const el = document.getElementById(id);
@@ -838,6 +1004,9 @@ document.addEventListener("compositionend", onSearch);
 document.addEventListener("change", e => {
   if (e.target.id === "t-field"){ tField = e.target.value; route(); }
   if (e.target.id === "b-genre"){ bGenre = e.target.value; route(); }
+  if (e.target.id === "c-tag"){ cTag = e.target.value; route(); }
+  if (e.target.id === "c-book"){ cBook = e.target.value; route(); }
+  if (e.target.id === "lib-sort"){ libSort = e.target.value; try { localStorage.setItem("saikai-libsort", libSort); } catch (err) {} route(); }
 });
 document.addEventListener("submit", e => {
   if (e.target.id === "setup-form"){ e.preventDefault(); saveSetup(e.target); return; }

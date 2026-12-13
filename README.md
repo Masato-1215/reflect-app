@@ -1,7 +1,7 @@
 # 再会帳
 
 まさと専用の振り返りアプリ。非公開の Obsidian vault（GitHub）を、スマホのブラウザから直接読んで、
-今日の再会・残りのタスク・問い・週次レビュー・投資レポート・用語・Brain Vault に整えて見せる。
+下メニュー4つ（今日／書く／読む／棚）に整えて見せる。今日＝再会3つ・用語のおさらい・知識カード数枚・期限・新着、書く＝問い｜ネタ、読む＝知識カード｜用語｜Brain、棚＝タスク｜週次｜投資｜設定（画面内セグメントで切替。旧URL #questions/#library/#tasks 等もそのまま開ける）。
 
 - このリポジトリには画面のコードだけがある。vault の中身は含まない
 - vault は fine-grained personal access token（obsidian リポジトリだけ、Contents: Read and write）で読む
@@ -9,3 +9,4 @@
 - 用語・Brain の本文は vault の `99_System/reflect-app/pages/<ID>.md`（毎晩 Notion から取り込み）を、開いたときに読む
 - 鍵と読んだ内容は、その端末のブラウザ（localStorage）の中にだけ保存される
 - Quote Vault の言葉は vault の `99_System/reflect-app/quotes.json`（週次レビューで更新）から読む
+- 「読む」はカード・用語・Brain の集約。知識カードは vault の `99_System/reflect-app/cards.json`（`06_Thoughts/Cards` から `cards_export.py` で書き出し）を読む。3種とも全文検索・絞り込み（テーマ／出典／分野／ジャンル／状態）・並び替え（新しい順／古い順／名前順／テーマ・分野・ジャンル順／ランダム）に対応
