@@ -151,6 +151,25 @@
     }).filter(Boolean);
   }
 
+  /* ---------- 創作の種（07_Writing/1_Ideas） ---------- */
+  function collectSeeds(files, qtitles) {
+    return Object.keys(files).filter(p => /^07_Writing\/1_Ideas\/[^/]+\.md$/.test(p) && !stem(p).startsWith("_")).sort().map(p => {
+      const [fm, body] = splitFm(files[p]);
+      if (fm.type === "system") return null;
+      const str = v => typeof v === "string" ? v : "";
+      // 一覧に出す一文：種の中身を書く見出しのうち、最初に見つかったもの
+      let lead = "";
+      for (const h of ["種", "一行で言うと", "概要", "まさとの言葉", "元の問い"]) {
+        const t = sec(body, h).trim();
+        if (t) { lead = t; break; }
+      }
+      if (!lead) lead = body.replace(/^# .*\n/, "").split("\n").filter(l => l.trim() && !/^(←|#|---)/.test(l.trim())).join("\n");
+      return { title: stem(p), form: str(fm.form) || "unknown", status: str(fm.status) || "seed",
+        d: str(fm.created).slice(0, 10), text: plain(lead.replace(/^\s*(>|[-*])\s*/gm, "").replace(/[（(]?【AI[^】]*】[）)]?/g, "")).slice(0, 140),
+        md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
+    }).filter(Boolean);
+  }
+
   /* ---------- 今日の再会の材料 ---------- */
   function hashId(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function collectReunion(files, qtitles, quotes) {
@@ -247,6 +266,7 @@
     /^06_Thoughts\/Questions\/.*\.md$/,
     /^06_Thoughts\/Memos\/.*\.md$/,
     /^06_Thoughts\/Neta\/.*\.md$/,
+    /^07_Writing\/1_Ideas\/[^/]+\.md$/,
     /^06_Thoughts\/Reviews\/.*\.md$/,
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
@@ -297,6 +317,7 @@
       tasks: collectTasks(files, today),
       questions: collectQuestions(files, qtitles),
       neta: collectNeta(files, qtitles),
+      seeds: collectSeeds(files, qtitles),
       reunion: collectReunion(files, qtitles, quotes),
       reviews: collectDocs(files, "06_Thoughts/Reviews", "review", qtitles),
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
