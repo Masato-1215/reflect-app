@@ -151,6 +151,19 @@
     }).filter(Boolean);
   }
 
+  /* ---------- アイデアの種（07_Writing/1_Ideas） ---------- */
+  function collectSeeds(files, qtitles) {
+    return Object.keys(files).filter(p => p.startsWith("07_Writing/1_Ideas/") && p.endsWith(".md") && !stem(p).startsWith("_")).sort().map(p => {
+      const [fm, body] = splitFm(files[p]);
+      const str = v => typeof v === "string" ? v : "";
+      const main = sec(body, "概要").trim() || body.replace(/^# .*\n/, "").trim();
+      return { title: stem(p), status: str(fm.status) || "seed", form: str(fm.form),
+        d: str(fm.created).slice(0, 10),
+        text: plain(main).slice(0, 160),
+        md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
+    });
+  }
+
   /* ---------- 今日の再会の材料 ---------- */
   function hashId(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function collectReunion(files, qtitles, quotes) {
@@ -247,6 +260,7 @@
     /^06_Thoughts\/Questions\/.*\.md$/,
     /^06_Thoughts\/Memos\/.*\.md$/,
     /^06_Thoughts\/Neta\/.*\.md$/,
+    /^07_Writing\/1_Ideas\/.*\.md$/,
     /^06_Thoughts\/Reviews\/.*\.md$/,
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
@@ -297,6 +311,7 @@
       tasks: collectTasks(files, today),
       questions: collectQuestions(files, qtitles),
       neta: collectNeta(files, qtitles),
+      seeds: collectSeeds(files, qtitles),
       reunion: collectReunion(files, qtitles, quotes),
       reviews: collectDocs(files, "06_Thoughts/Reviews", "review", qtitles),
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
