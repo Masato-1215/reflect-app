@@ -209,7 +209,7 @@
     });
     for (const row of (quotes && quotes.items) || []) {
       const [t, who, src, fav, memo, nid] = row.concat(["", "", "", "", "", ""]);
-      items.push({ kind: "quote", text: t, who, src, fav, note: memo, url: nid ? `https://app.notion.com/p/${nid}` : "" });
+      items.push({ kind: "quote", text: t, who, src, fav, note: memo, nid, url: nid ? `https://app.notion.com/p/${nid}` : "" });
     }
     items.forEach(it => it.id = it.kind + ":" + hashId(it.text));
     return items;
