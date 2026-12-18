@@ -1130,7 +1130,22 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && cfg()){ if (Date.now() - lastFetch > 10*60e3) fetchData(); flush(); }
 });
 window.addEventListener("online", () => flush());
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator){
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  // 新しい版が有効になったら一度だけ自動で読み直す（ホーム画面アプリで古い画面が残らないように）
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    if (sessionStorage.getItem("saikai-sw-reloaded")) return;
+    sessionStorage.setItem("saikai-sw-reloaded", "1");
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    reg.update().catch(() => {});
+    // アプリに戻ってきたタイミングでも更新を確認する
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 route();
 load().then(() => flush());
 })();
