@@ -153,13 +153,25 @@
 
   /* ---------- アイデアの種（07_Writing/1_Ideas） ---------- */
   function collectSeeds(files, qtitles) {
-    return Object.keys(files).filter(p => p.startsWith("07_Writing/1_Ideas/") && p.endsWith(".md") && !stem(p).startsWith("_")).sort().map(p => {
+    return Object.keys(files).filter(p => p.startsWith("07_Writing/1_Ideas/") && !p.startsWith("07_Writing/1_Ideas/フレーズ/") && p.endsWith(".md") && !stem(p).startsWith("_")).sort().map(p => {
       const [fm, body] = splitFm(files[p]);
       const str = v => typeof v === "string" ? v : "";
       const main = sec(body, "概要").trim() || body.replace(/^# .*\n/, "").trim();
       return { title: stem(p), status: str(fm.status) || "seed", form: str(fm.form),
         d: str(fm.created).slice(0, 10),
         text: plain(main).slice(0, 160),
+        md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
+    });
+  }
+
+  /* ---------- 小説のフレーズ（07_Writing/1_Ideas/フレーズ） ---------- */
+  function collectPhrases(files, qtitles) {
+    return Object.keys(files).filter(p => p.startsWith("07_Writing/1_Ideas/フレーズ/") && p.endsWith(".md") && !stem(p).startsWith("_")).sort().map(p => {
+      const [fm, body] = splitFm(files[p]);
+      const str = v => typeof v === "string" ? v : "";
+      const main = sec(body, "フレーズ").trim() || body.replace(/^# .*\n/, "").trim();
+      return { title: stem(p), d: str(fm.created).slice(0, 10),
+        text: plain(main).slice(0, 200),
         md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
     });
   }
@@ -312,6 +324,7 @@
       questions: collectQuestions(files, qtitles),
       neta: collectNeta(files, qtitles),
       seeds: collectSeeds(files, qtitles),
+      phrases: collectPhrases(files, qtitles),
       reunion: collectReunion(files, qtitles, quotes),
       reviews: collectDocs(files, "06_Thoughts/Reviews", "review", qtitles),
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),

@@ -371,7 +371,7 @@ function paintStatus(){ const el = document.getElementById("load-status"); if (e
 function viewSetup(){
   const c = cfg() || {repo: "Masato-1215/obsidian", token: ""};
   return `<form class="setup" id="setup-form" autocomplete="off">
-    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。アプリで入力したもの（問い・ネタ・種・読了・お気に入り・覚えた）だけを vault の受け口（<code>99_System/reflect-app/inbox</code>）に書き、毎晩 AI が Obsidian と Notion に反映します。</p>
+    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。アプリで入力したもの（問い・ネタ・種・フレーズ・読了・お気に入り・覚えた）だけを vault の受け口（<code>99_System/reflect-app/inbox</code>）に書き、毎晩 AI が Obsidian と Notion に反映します。</p>
     <div class="card" style="gap:6px"><span class="eyebrow">鍵（トークン）の作り方</span>
       <ol>
         <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub の新しい鍵の画面</a>を開く</li>
@@ -700,6 +700,33 @@ function viewSeedOne(i){
     <h1 class="rtitle">${esc(n.title)}</h1><div class="md">${md(n.md)}</div></div>`;
 }
 
+
+/* ---------- 小説のフレーズ ---------- */
+let pQ = "";
+function viewPhrases(){
+  const all = (DATA.phrases || []).map((n, i) => ({...n, i}));
+  const shown = byDate(all.filter(n => hits(pQ, n.title, n.text)));
+  const pend = allEvents().filter(e => e.type === "phrase");
+  let h = `<form class="card compose" id="p-form" autocomplete="off">
+    <label for="p-text">小説のフレーズを書き留める</label>
+    <input type="text" name="title" class="ntitle" placeholder="タイトル（なくてもいい）" aria-label="タイトル">
+    <textarea id="p-text" name="text" rows="3" placeholder="使いたい一文・言い回し" required></textarea>
+    <div class="row2"><p class="hint">夜中に Obsidian の 07_Writing/1_Ideas/フレーズ に入ります</p><button class="btn" type="submit">残す</button></div></form>`;
+  if (pend.length) h += `<div class="sec-h"><h2>今夜入るフレーズ</h2><span class="n">${pend.length}件</span></div><ul class="pending">${pend.map(e => `<li>${e.title ? `<b>${esc(e.title)}</b> ` : ""}${esc(e.text)}<small>07_Writing/1_Ideas/フレーズ へ</small></li>`).join("")}</ul>`;
+  if (!all.length) return h + `<p class="empty">まだフレーズはありません。上から書くと、夜中にここに並びます。</p>`;
+  h += searchBox("p-q", pQ, "フレーズを検索") + `<div class="pick"><span class="cnt">${shown.length}件</span>${sortBtn()}</div>`;
+  h += shown.map(n => `<a class="card qcard ncard" href="#phrase-${n.i}"><div class="kind"><span class="chip">フレーズ</span>${n.d ? `<span class="chip plain">${esc(fmtDate(n.d))}</span>` : ""}</div>
+    <p class="qt">${esc(n.title)}</p>${n.text && n.text !== n.title ? `<p class="one">${esc(n.text)}</p>` : ""}</a>`).join("") || `<p class="empty">ここに入るフレーズはありません。</p>`;
+  return h;
+}
+function viewPhraseOne(i){
+  const n = (DATA.phrases || [])[i];
+  if (!n) return viewPhrases();
+  return `<div class="reader"><button class="back" type="button" data-back="phrases">‹ フレーズの一覧</button>
+    <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">フレーズ</span>${n.d ? `<span class="chip plain">${esc(fmtDate(n.d))}</span>` : ""}</div>
+    <h1 class="rtitle">${esc(n.title)}</h1><div class="md">${md(n.md)}</div></div>`;
+}
+
 /* ---------- 週次・投資 ---------- */
 function viewDocs(kind){
   const list = kind === "reviews" ? DATA.reviews : DATA.reports;
@@ -916,7 +943,7 @@ function viewCard(title){
     <div class="actbar"><span style="font-size:12.5px;color:var(--muted)">知識カード（AI作成）</span><span class="tg">${togBtn("cards", c.id, "fav", c.fav, "お気に入り", "fav")}</span></div></div>`;
 }
 
-/* ---------- 書く（問い｜ネタ｜種）・棚（タスク｜週次｜投資｜設定） ---------- */
+/* ---------- 書く（問い｜ネタ｜種｜フレーズ）・棚（タスク｜週次｜投資｜設定） ---------- */
 let writeSeg = (() => { try { return localStorage.getItem("saikai-writeseg") || "questions"; } catch (e) { return "questions"; } })();
 let shelfSeg = (() => { try { return localStorage.getItem("saikai-shelfseg") || "tasks"; } catch (e) { return "tasks"; } })();
 function segHTML(cls, label, items, cur, attr){
@@ -927,8 +954,9 @@ function viewWrite(){
   const nq = (DATA.questions || []).filter(q => q.status === "open" || q.status === "exploring").length;
   const nn = (DATA.neta || []).length;
   const ns = (DATA.seeds || []).length;
-  return segHTML("", "書くものの種類", [["questions", "問い", nq], ["neta", "ネタ", nn], ["seeds", "種", ns]], writeSeg, "wseg")
-    + (writeSeg === "neta" ? viewNeta() : writeSeg === "seeds" ? viewSeeds() : viewQuestions());
+  const np = (DATA.phrases || []).length;
+  return segHTML("c4", "書くものの種類", [["questions", "問い", nq], ["neta", "ネタ", nn], ["seeds", "種", ns], ["phrases", "フレーズ", np]], writeSeg, "wseg")
+    + (writeSeg === "neta" ? viewNeta() : writeSeg === "seeds" ? viewSeeds() : writeSeg === "phrases" ? viewPhrases() : viewQuestions());
 }
 function viewShelf(){
   const late = (DATA.tasks || []).filter(t => t.due && t.days < 0).length;
@@ -939,25 +967,26 @@ function viewShelf(){
 }
 
 /* ---------- routing ---------- */
-const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", cards:"読む", terms:"読む", brain:"読む", setup:"設定"};
-const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", read:"read", library:"read", cards:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
+const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", phrases:"フレーズ", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", cards:"読む", terms:"読む", brain:"読む", setup:"設定"};
+const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", phrases:"write", read:"read", library:"read", cards:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
 function route(){
   _qfm = null;
   const hash = (location.hash || "#today").slice(1);
-  const m = hash.match(/^(q|n|seed|reviews|money)-(\d+)$/);
+  const m = hash.match(/^(q|n|seed|phrase|reviews|money)-(\d+)$/);
   const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
   const cm = hash.match(/^card\/(.+)$/);
   // 旧URL互換：#questions/#neta→書く、#library/#terms/#brain/#cards→読む、#tasks/#reviews/#money/#setup→棚
-  if (hash === "questions" || hash === "neta" || hash === "seeds") writeSeg = hash;
+  if (hash === "questions" || hash === "neta" || hash === "seeds" || hash === "phrases") writeSeg = hash;
   if (hash === "tasks" || hash === "reviews" || hash === "money" || hash === "setup") shelfSeg = hash;
   if (hash === "terms" || hash === "brain" || hash === "cards") libSeg = hash;
   if (m && m[1] === "q") writeSeg = "questions";
   if (m && m[1] === "n") writeSeg = "neta";
   if (m && m[1] === "seed") writeSeg = "seeds";
+  if (m && m[1] === "phrase") writeSeg = "phrases";
   if (m && (m[1] === "reviews" || m[1] === "money")) shelfSeg = m[1];
   if (nm) libSeg = nm[1] === "t" ? "terms" : "brain";
   if (cm) libSeg = "cards";
-  const view = m ? (m[1] === "q" ? "questions" : m[1] === "n" ? "neta" : m[1] === "seed" ? "seeds" : m[1])
+  const view = m ? (m[1] === "q" ? "questions" : m[1] === "n" ? "neta" : m[1] === "seed" ? "seeds" : m[1] === "phrase" ? "phrases" : m[1])
     : (nm || cm) ? "read"
     : TAB_OF[hash] ? hash : "today";
   const tab = TAB_OF[view] || "today";
@@ -974,7 +1003,7 @@ function route(){
     return;
   }
   let h = "";
-  if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : m[1] === "n" ? viewNetaOne(+m[2]) : m[1] === "seed" ? viewSeedOne(+m[2]) : viewDoc(m[1], +m[2]);
+  if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : m[1] === "n" ? viewNetaOne(+m[2]) : m[1] === "seed" ? viewSeedOne(+m[2]) : m[1] === "phrase" ? viewPhraseOne(+m[2]) : viewDoc(m[1], +m[2]);
   else if (nm) h = nm[1] === "t" ? viewTerm(nm[2]) : viewReport(nm[2]);
   else if (cm) h = viewCard(decodeURIComponent(cm[1]));
   else if (tab === "write") h = viewWrite();
@@ -1047,9 +1076,9 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
 const onSearch = e => {
   const id = e.target.id;
-  if (id !== "b-q" && id !== "t-q" && id !== "n-q" && id !== "c-q" && id !== "s-q") return;
+  if (id !== "b-q" && id !== "t-q" && id !== "n-q" && id !== "c-q" && id !== "s-q" && id !== "p-q") return;
   if (e.type === "input" && e.isComposing) return; // 日本語変換中は確定まで待つ
-  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else if (id === "c-q") cQ = e.target.value; else if (id === "s-q") sQ = e.target.value; else nQ = e.target.value;
+  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else if (id === "c-q") cQ = e.target.value; else if (id === "s-q") sQ = e.target.value; else if (id === "p-q") pQ = e.target.value; else nQ = e.target.value;
   const pos = e.target.selectionStart;
   route();
   const el = document.getElementById(id);
@@ -1082,6 +1111,12 @@ document.addEventListener("submit", e => {
     e.preventDefault();
     const f = e.target, text = f.text.value.trim();
     if (text){ queue({type: "seed", title: f.title.value.trim(), text, dest: "07_Writing/1_Ideas/"}); f.reset(); route(); }
+    return;
+  }
+  if (e.target.id === "p-form"){
+    e.preventDefault();
+    const f = e.target, text = f.text.value.trim();
+    if (text){ queue({type: "phrase", title: f.title.value.trim(), text, dest: "07_Writing/1_Ideas/フレーズ/"}); f.reset(); route(); }
     return;
   }
   if (e.target.id === "th-form"){
