@@ -516,18 +516,6 @@ function viewToday(){
   const older = terms.filter(t => !t.ok && t.d && daysBetween(t.d, today) >= 4);
   const review = dailyPick(older, 3, "terms" + today);
   if (review.length) h += `<div class="sec-h"><h2>用語のおさらい</h2><a class="n" href="#terms">用語を全部見る ›</a></div><div class="terms">${review.map(termRow).join("")}</div>`;
-  // 知識カード数枚（日替わり。お気に入りは出やすく）
-  const cards = ((DATA.cards || {}).items || []).map(c => withFlags("cards", c, O));
-  if (cards.length){
-    const weighted = cards.flatMap(c => c.fav ? [c, c] : [c]);
-    const seen = new Set(), picks = [];
-    for (const c of dailyPick(weighted, weighted.length, "cards" + today)){ if (!seen.has(c.id)){ seen.add(c.id); picks.push(c); } if (picks.length >= 3) break; }
-    h += `<div class="sec-h"><h2>知識カード</h2><a class="n" href="#cards">検索・絞り込み ›</a></div>`
-      + picks.map(c => `<article class="card"><a class="bv" href="#card/${encodeURIComponent(c.t)}">
-        <div class="kind">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.fav ? `<span class="chip soon">お気に入り</span>` : ""}</div>
-        <p class="bt">${esc(c.t)}</p>${c.what ? `<p class="bsum">${esc(c.what)}</p>` : ""}
-        <p class="kw">『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}</p><span class="open">読む ›</span></a></article>`).join("");
-  }
   // 期限（すぎた・2週間以内を数件だけ。全件は棚＞タスク）
   const ts = (DATA.tasks || []).filter(t => t.due && t.days <= 14).sort((a, b) => a.days - b.days);
   if (ts.length){
@@ -897,52 +885,16 @@ function viewBrain(){
 }
 
 
-/* ---------- 知識タブ（カード・用語・Brain を集約。タブは増やさない） ---------- */
-let libSeg = (() => { try { return localStorage.getItem("saikai-libseg") || "cards"; } catch (e) { return "cards"; } })();
-let cFilter = "all", cTag = "", cBook = "", cQ = "";
+/* ---------- 読むタブ（用語・Brain を集約。タブは増やさない） ---------- */
+let libSeg = (() => { try { return localStorage.getItem("saikai-libseg") || "terms"; } catch (e) { return "terms"; } })();
 function viewLibrary(){
+  if (libSeg !== "terms" && libSeg !== "brain") libSeg = "terms";
   const n = k => ((DATA[k] || {}).items || []).length;
-  const seg = [["cards", "カード", n("cards")], ["terms", "用語", n("terms")], ["brain", "Brain", n("brain")]]
+  const seg = [["terms", "用語", n("terms")], ["brain", "Brain", n("brain")]]
     .map(([v, l, c]) => `<button type="button" data-seg="${v}" aria-pressed="${libSeg === v}">${l} <small>${c}</small></button>`).join("");
   return `<div class="seg" role="group" aria-label="読むものの種類">${seg}</div>`
-    + (libSeg === "terms" ? viewTerms() : libSeg === "brain" ? viewBrain() : viewCards());
+    + (libSeg === "brain" ? viewBrain() : viewTerms());
 }
-function viewCards(){
-  const C = DATA.cards || {items: []}, O = overlay(), all = C.items.map(c => withFlags("cards", c, O));
-  if (!all.length) return `<p class="empty">知識カードがまだ読み込まれていません。下の「最新にする」を押してください。</p>`;
-  const count = (xs, f) => { const m = new Map(); xs.forEach(x => f(x).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")); };
-  const tags = count(all, c => c.tags || []), books = count(all, c => c.book ? [c.book] : []);
-  const base = all.filter(c => (!cTag || (c.tags || []).includes(cTag)) && (!cBook || c.book === cBook)
-    && hits(cQ, c.t, (c.tags || []).join(" "), c.book, c.author, c.what, c.why, c.quote));
-  const shown = sortItems(base.filter(c => cFilter === "all" || c.fav), c => c.t, c => (c.tags || [])[0] || "");
-  let h = searchBox("c-q", cQ, "カード・出典・引用で検索（空白でAND）") + `<div class="pick"><div class="filters" role="group" aria-label="カードの絞り込み">
-    <button type="button" data-cf="all" aria-pressed="${cFilter === "all"}">すべて ${base.length}</button>
-    <button type="button" data-cf="fav" aria-pressed="${cFilter === "fav"}">お気に入り ${base.filter(c => c.fav).length}</button></div>
-    <select id="c-tag" aria-label="テーマ"><option value="">すべてのテーマ</option>${tags.map(([t, n]) => `<option value="${esc(t)}"${t === cTag ? " selected" : ""}>${esc(t)}（${n}）</option>`).join("")}</select>
-    <select id="c-book" aria-label="出典の本" style="max-width:220px"><option value="">すべての出典</option>${books.map(([b, n]) => `<option value="${esc(b)}"${b === cBook ? " selected" : ""}>『${esc(b)}』（${n}）</option>`).join("")}</select>
-    ${sortSelect("テーマ順")}<span class="cnt">${shown.length}件</span></div>`;
-  const card = c => `<article class="card"><a class="bv" href="#card/${encodeURIComponent(c.t)}">
-    <div class="kind">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.fav ? `<span class="chip soon">お気に入り</span>` : ""}</div>
-    <p class="bt">${esc(c.t)}</p>
-    ${c.what ? `<p class="bsum">${esc(c.what)}</p>` : ""}
-    <p class="kw">『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}</p>
-    <span class="open">読む ›</span></a></article>`;
-  h += listHTML(shown, card, c => (c.tags || [])[0] || "") || `<p class="empty">ここに入るカードはありません。検索や絞り込みを変えてみてください。</p>`;
-  return h + `<p class="status">知識カードは Obsidian の 06_Thoughts/Cards から書き出しています${C.exported ? `（最終 ${esc(C.exported)}）` : ""}。お気に入りは夜中に反映されます。</p>`;
-}
-function viewCard(title){
-  const base = ((DATA.cards || {}).items || []).find(c => c.t === title);
-  if (!base) return viewLibrary();
-  const c = withFlags("cards", base, overlay());
-  const quote = (c.quote || "").split("\n").map(l => "> " + l).join("\n");
-  return `<div class="reader"><button class="back" type="button" data-back="library">‹ 知識カードの一覧</button>
-    <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}${c.d ? `<span class="chip plain">${esc(fmtDate(c.d))}</span>` : ""}</div>
-    <h1 class="rtitle">${esc(c.t)}</h1>
-    <div class="md">${c.what ? `<h2>何か</h2>${safe(md(c.what))}` : ""}${c.why ? `<h2>なぜ大事か</h2>${safe(md(c.why))}` : ""}${c.quote ? `<h2>出典の引用</h2>${safe(md(quote))}` : ""}</div>
-    <p class="note" style="margin-top:14px">出典：『${esc(c.book)}』${c.author ? " " + esc(c.author) : ""}${(c.rel || []).length ? `<br>関連：${c.rel.map(r => esc(r)).join("、")}` : ""}</p>
-    <div class="actbar"><span style="font-size:12.5px;color:var(--muted)">知識カード（AI作成）</span><span class="tg">${togBtn("cards", c.id, "fav", c.fav, "お気に入り", "fav")}</span></div></div>`;
-}
-
 /* ---------- 書く（問い｜ネタ｜種｜フレーズ）・棚（タスク｜週次｜投資｜設定） ---------- */
 let writeSeg = (() => { try { return localStorage.getItem("saikai-writeseg") || "questions"; } catch (e) { return "questions"; } })();
 let shelfSeg = (() => { try { return localStorage.getItem("saikai-shelfseg") || "tasks"; } catch (e) { return "tasks"; } })();
@@ -967,25 +919,26 @@ function viewShelf(){
 }
 
 /* ---------- routing ---------- */
-const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", phrases:"フレーズ", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", cards:"読む", terms:"読む", brain:"読む", setup:"設定"};
-const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", phrases:"write", read:"read", library:"read", cards:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
+const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", phrases:"フレーズ", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", terms:"読む", brain:"読む", setup:"設定"};
+const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", phrases:"write", read:"read", library:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
 function route(){
   _qfm = null;
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|n|seed|phrase|reviews|money)-(\d+)$/);
   const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
   const cm = hash.match(/^card\/(.+)$/);
-  // 旧URL互換：#questions/#neta→書く、#library/#terms/#brain/#cards→読む、#tasks/#reviews/#money/#setup→棚
+  // 旧URL互換：#questions/#neta→書く、#library/#terms/#brain→読む（旧#cards/#card/*も読む）、#tasks/#reviews/#money/#setup→棚
   if (hash === "questions" || hash === "neta" || hash === "seeds" || hash === "phrases") writeSeg = hash;
   if (hash === "tasks" || hash === "reviews" || hash === "money" || hash === "setup") shelfSeg = hash;
-  if (hash === "terms" || hash === "brain" || hash === "cards") libSeg = hash;
+  if (hash === "terms" || hash === "brain") libSeg = hash;
+  if (hash === "cards") libSeg = "terms";
   if (m && m[1] === "q") writeSeg = "questions";
   if (m && m[1] === "n") writeSeg = "neta";
   if (m && m[1] === "seed") writeSeg = "seeds";
   if (m && m[1] === "phrase") writeSeg = "phrases";
   if (m && (m[1] === "reviews" || m[1] === "money")) shelfSeg = m[1];
   if (nm) libSeg = nm[1] === "t" ? "terms" : "brain";
-  if (cm) libSeg = "cards";
+  if (cm) libSeg = "terms";
   const view = m ? (m[1] === "q" ? "questions" : m[1] === "n" ? "neta" : m[1] === "seed" ? "seeds" : m[1] === "phrase" ? "phrases" : m[1])
     : (nm || cm) ? "read"
     : TAB_OF[hash] ? hash : "today";
@@ -1005,7 +958,7 @@ function route(){
   let h = "";
   if (m) h = m[1] === "q" ? viewQuestion(+m[2]) : m[1] === "n" ? viewNetaOne(+m[2]) : m[1] === "seed" ? viewSeedOne(+m[2]) : m[1] === "phrase" ? viewPhraseOne(+m[2]) : viewDoc(m[1], +m[2]);
   else if (nm) h = nm[1] === "t" ? viewTerm(nm[2]) : viewReport(nm[2]);
-  else if (cm) h = viewCard(decodeURIComponent(cm[1]));
+  else if (cm) h = viewLibrary();
   else if (tab === "write") h = viewWrite();
   else if (tab === "shelf") h = viewShelf();
   else if (tab === "read") h = viewLibrary();
@@ -1076,9 +1029,9 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0,0); });
 const onSearch = e => {
   const id = e.target.id;
-  if (id !== "b-q" && id !== "t-q" && id !== "n-q" && id !== "c-q" && id !== "s-q" && id !== "p-q") return;
+  if (id !== "b-q" && id !== "t-q" && id !== "n-q" && id !== "s-q" && id !== "p-q") return;
   if (e.type === "input" && e.isComposing) return; // 日本語変換中は確定まで待つ
-  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else if (id === "c-q") cQ = e.target.value; else if (id === "s-q") sQ = e.target.value; else if (id === "p-q") pQ = e.target.value; else nQ = e.target.value;
+  if (id === "b-q") bQ = e.target.value; else if (id === "t-q") tQ = e.target.value; else if (id === "s-q") sQ = e.target.value; else if (id === "p-q") pQ = e.target.value; else nQ = e.target.value;
   const pos = e.target.selectionStart;
   route();
   const el = document.getElementById(id);
@@ -1089,8 +1042,6 @@ document.addEventListener("compositionend", onSearch);
 document.addEventListener("change", e => {
   if (e.target.id === "t-field"){ tField = e.target.value; route(); }
   if (e.target.id === "b-genre"){ bGenre = e.target.value; route(); }
-  if (e.target.id === "c-tag"){ cTag = e.target.value; route(); }
-  if (e.target.id === "c-book"){ cBook = e.target.value; route(); }
   if (e.target.id === "lib-sort"){ libSort = e.target.value; try { localStorage.setItem("saikai-libsort", libSort); } catch (err) {} route(); }
 });
 document.addEventListener("submit", e => {

@@ -276,7 +276,7 @@
     /^06_Thoughts\/Reviews\/.*\.md$/,
     /^05_Library\/Books\/(読書メモ|感想|KindleHighlights)\/.*\.md$/,
     /^04_Areas\/Money\/投資\/レポート\/.*\.md$/,
-    /^99_System\/reflect-app\/(quotes|terms|brainvault|cards)\.json$/,
+    /^99_System\/reflect-app\/(quotes|terms|brainvault)\.json$/,
     /^99_System\/reflect-app\/inbox\/[^/]+\.json$/,
   ];
   async function gh(cfg, path, accept) {
@@ -330,7 +330,6 @@
       reports: collectDocs(files, "04_Areas/Money/投資/レポート", "report", qtitles),
       terms: items("terms"),
       brain: items("brainvault"),
-      cards: items("cards"),
       pages: meta.pages || {},
       inbox: Object.keys(files).filter(p => p.startsWith("99_System/reflect-app/inbox/")).sort().map(p => {
         try { const j = JSON.parse(files[p]); return { file: p.split("/").pop(), events: j.events || [] }; } catch (e) { return { file: p.split("/").pop(), events: [] }; }
