@@ -892,7 +892,7 @@ function viewLibrary(){
   const n = k => ((DATA[k] || {}).items || []).length;
   const seg = [["terms", "用語", n("terms")], ["brain", "Brain", n("brain")]]
     .map(([v, l, c]) => `<button type="button" data-seg="${v}" aria-pressed="${libSeg === v}">${l} <small>${c}</small></button>`).join("");
-  return `<div class="seg" role="group" aria-label="読むものの種類">${seg}</div>`
+  return `<div class="seg c2" role="group" aria-label="読むものの種類">${seg}</div>`
     + (libSeg === "brain" ? viewBrain() : viewTerms());
 }
 /* ---------- 書く（問い｜ネタ｜種｜フレーズ）・棚（タスク｜週次｜投資｜設定） ---------- */

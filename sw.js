@@ -1,5 +1,5 @@
 // 画面のファイルだけをキャッシュする（vault の中身は localStorage 側。GitHub への通信はキャッシュしない）
-const CACHE = "saikai-shell-v17";
+const CACHE = "saikai-shell-v18";
 const SHELL = ["./", "index.html", "vault.js", "marked.min.js", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => {
   // HTTPキャッシュ（GitHub Pagesは最大10分）を迂回して最新版を取り込む
