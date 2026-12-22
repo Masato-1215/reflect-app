@@ -458,6 +458,26 @@ function todaysPicks(){
   ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
   return items;
 }
+// 名言シャッフル（2026-12-23 まさと指示）：表示中の3枚を、重み付きで選び直した別の3枚に替える
+function shuffleQuotes(){
+  const today = jstToday();
+  const hist = ls.get("reunion-hist", {});
+  const day = ls.get("reunion-day", {date: today, ids: []});
+  const shown = new Set(day.date === today ? day.ids : []);
+  const items = [];
+  for (let i = 0; i < 3; i++){
+    const taken = new Set([...shown, ...items.map(it => it.id)]);
+    let pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id));
+    if (!pool.length) pool = DATA.reunion.filter(it => it.kind === "quote" && !items.some(x => x.id === it.id));
+    if (!pool.length) break;
+    items.push(pick(pool, Math.random, hist, today, favW));
+  }
+  if (!items.length) return;
+  items.forEach(it => hist[it.id] = today);
+  ls.set("reunion-hist", hist);
+  ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
+  route();
+}
 function drawOne(){
   const today = jstToday();
   const hist = ls.get("reunion-hist", {});
@@ -509,7 +529,7 @@ function viewToday(){
   const unsetN = DATA.reunion.filter(it => it.kind === "quote" && !favOf(it)).length;
   let h = `<div class="sec-h" style="margin-top:0"><h2>今日の再会</h2><span class="n">Quote Vault から3つ${unsetN ? `・お気に入り未設定 ${unsetN}件を優先` : ""}</span></div>`;
   h += items.map(cardHTML).join("");
-  h += `<button class="more" id="more" type="button">もう一枚めくる</button>`;
+  h += `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="more" id="shuffle-quotes" type="button">名言をシャッフル</button><button class="more" id="more" type="button">もう一枚めくる</button></div>`;
   // 用語おさらい（読む＞用語 と同じ選び方）
   const O = overlay();
   const terms = ((DATA.terms || {}).items || []).map(t => withFlags("terms", t, O));
@@ -1009,6 +1029,7 @@ document.addEventListener("click", e => {
     if (it) queue({type: "quote-fav", id: it.id, nid: it.nid || "", value: qf.dataset.qfav, text: it.text.slice(0, 80)});
     route(); return;
   }
+  if (e.target.id === "shuffle-quotes"){ shuffleQuotes(); return; }
   if (e.target.id === "more"){ drawOne(); return; }
   if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
   const fl = e.target.closest("[data-flag]");
