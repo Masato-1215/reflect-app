@@ -66,6 +66,7 @@ main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .chip.late{background:var(--late-soft);color:var(--late)}
 .chip.soon{background:var(--soon-soft);color:var(--soon)}
 .chip.plain{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.chip.cat{background:transparent;border:1px solid var(--soon);color:var(--soon)}
 .quote{font-family:var(--serif);font-size:19px;line-height:1.85;font-weight:500;white-space:pre-wrap;word-break:break-word;margin:0}
 .quote.long{font-size:16.5px}
 .quote.clamp{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
@@ -518,11 +519,14 @@ function cardHTML(it){
   const full = it.text.length > 170 ? `<button class="open-full" type="button">全文を読む</button>` : "";
   if (it.kind === "quote"){
     const fav = favOf(it);
+    const cat = it.cat || "";
+    // 種別チップ（2026-12-23 まさと確認済み分類：学び／名言・引用／好きなシーン／好きな表現）。出典は好きなシーンだけ表示し、他の種別は名言と発言者のみ
+    const srcLabel = (cat === "好きなシーン" && it.src) ? [it.who, "『" + it.src + "』"].filter(Boolean).join(" ") : (it.who || "");
     const favBtns = ["★☆☆","★★☆","★★★"].map(v => `<button type="button" class="favbtn" data-qfav="${v}" data-qid="${esc(it.id)}" aria-pressed="${fav === v}" aria-label="お気に入り ${v}">${v}</button>`).join("");
-    return `<article class="card"><div class="kind"><span class="chip">残した言葉</span>${fav ? `<span class="chip plain">${esc(fav)}</span>` : `<span class="chip soon">お気に入り未設定</span>`}</div>
+    return `<article class="card"><div class="kind"><span class="chip">残した言葉</span>${cat ? `<span class="chip cat">${esc(cat)}</span>` : ""}${fav ? `<span class="chip plain">${esc(fav)}</span>` : `<span class="chip soon">お気に入り未設定</span>`}</div>
       <p class="quote${long}">${esc(it.text)}</p>${full}
       ${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}
-      <div class="src"><span>${esc([it.who, it.src].filter(Boolean).join("『") + (it.who && it.src ? "』" : ""))}</span>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Quote Vault で開く</a>` : ""}</div>
+      <div class="src"><span>${esc(srcLabel)}</span>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Quote Vault で開く</a>` : ""}</div>
       <div class="favrow"><span class="fl">お気に入り</span>${favBtns}<button type="button" class="delbtn" data-qdel="${esc(it.id)}" aria-label="この名言を削除">削除</button></div></article>`;
   }
   if (it.kind === "book" || it.kind === "kindle"){
