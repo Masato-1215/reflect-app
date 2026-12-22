@@ -81,6 +81,10 @@ main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .favbtn[aria-pressed="true"]{background:var(--soon);border-color:var(--soon);color:var(--surface);font-weight:700}
 .delbtn{margin-left:auto;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer;color:var(--muted);letter-spacing:.08em}
 .delbtn:hover{border-color:var(--late);color:var(--late)}
+.catrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.catbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--muted);letter-spacing:.06em}
+.catbtn.main{font-weight:700;color:var(--accent);border-color:var(--accent)}
+.catbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
 .more{align-self:center;background:none;border:1px dashed var(--line);border-radius:999px;padding:8px 18px;color:var(--accent);cursor:pointer;font-size:13.5px}
 .more:hover{border-color:var(--accent)}
 .qcard{cursor:pointer;text-align:left;width:100%}
@@ -434,6 +438,10 @@ function deletedQuoteIds(){
   return _qdm = m;
 }
 const isDeletedQuote = it => { const m = deletedQuoteIds(); return m.has(it.id) || (it.nid && m.has(it.nid)); };
+// 分類フィルター（2026-12-23 まさと指示「再会帳は名言をメインにする」）：既定は名言・引用。全体は選べるが既定にしない
+const QUOTE_CATS = ["名言・引用", "学び", "好きなシーン", "好きな表現", "全体"];
+const quoteCat = () => { const c = ls.get("quote-cat", "名言・引用"); return QUOTE_CATS.includes(c) ? c : "名言・引用"; };
+const inQuoteCat = it => quoteCat() === "全体" || (it.cat || "") === quoteCat();
 const SLOTS = [
   {key:"q1", kinds:["quote"], weight: favW},
   {key:"q2", kinds:["quote"], weight: favW},
@@ -451,20 +459,20 @@ function todaysPicks(){
   const today = jstToday();
   const saved = ls.get("reunion-day", null);
   const byId = Object.fromEntries(DATA.reunion.map(it => [it.id, it]));
-  if (saved && saved.date === today){
+  if (saved && saved.date === today && (saved.cat || "全体") === quoteCat()){
     const items = saved.ids.map(id => byId[id]).filter(it => it && !isDeletedQuote(it));
     if (items.length >= Math.min(3, saved.ids.length)) return items;
     // 削除で減った分は、表示中・削除済みを除いたプールから補う
     const hist0 = ls.get("reunion-hist", {});
     while (items.length < 3){
       const taken = new Set(items.map(it => it.id));
-      const pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id) && !isDeletedQuote(it));
+      const pool = DATA.reunion.filter(it => it.kind === "quote" && inQuoteCat(it) && !taken.has(it.id) && !isDeletedQuote(it));
       if (!pool.length) break;
       const it = pick(pool, Math.random, hist0, today, favW);
       hist0[it.id] = today; items.push(it);
     }
     ls.set("reunion-hist", hist0);
-    ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
+    ls.set("reunion-day", {date: today, cat: quoteCat(), ids: items.map(it => it.id)});
     if (items.length) return items;
   }
   const hist = ls.get("reunion-hist", {});
@@ -473,13 +481,13 @@ function todaysPicks(){
   const fresh = it => !hist[it.id] || daysBetween(hist[it.id], today) > 45;
   for (const s of SLOTS){
     const taken = new Set(items.map(it => it.id));
-    let pool = DATA.reunion.filter(it => s.kinds.includes(it.kind) && !taken.has(it.id) && !isDeletedQuote(it));
+    let pool = DATA.reunion.filter(it => s.kinds.includes(it.kind) && inQuoteCat(it) && !taken.has(it.id) && !isDeletedQuote(it));
     if (pool.length && !pool.some(fresh)){ const oldest = pool.map(it => hist[it.id] || "").sort()[0]; pool = pool.filter(it => (hist[it.id] || "") <= oldest); }
     if (pool.length) items.push(pick(pool, r, hist, today, s.weight));
   }
   items.forEach(it => hist[it.id] = today);
   ls.set("reunion-hist", hist);
-  ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
+  ls.set("reunion-day", {date: today, cat: quoteCat(), ids: items.map(it => it.id)});
   return items;
 }
 // 名言シャッフル（2026-12-23 まさと指示）：表示中の3枚を、重み付きで選び直した別の3枚に替える
@@ -491,15 +499,15 @@ function shuffleQuotes(){
   const items = [];
   for (let i = 0; i < 3; i++){
     const taken = new Set([...shown, ...items.map(it => it.id)]);
-    let pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id) && !isDeletedQuote(it));
-    if (!pool.length) pool = DATA.reunion.filter(it => it.kind === "quote" && !items.some(x => x.id === it.id) && !isDeletedQuote(it));
+    let pool = DATA.reunion.filter(it => it.kind === "quote" && inQuoteCat(it) && !taken.has(it.id) && !isDeletedQuote(it));
+    if (!pool.length) pool = DATA.reunion.filter(it => it.kind === "quote" && inQuoteCat(it) && !items.some(x => x.id === it.id) && !isDeletedQuote(it));
     if (!pool.length) break;
     items.push(pick(pool, Math.random, hist, today, favW));
   }
   if (!items.length) return;
   items.forEach(it => hist[it.id] = today);
   ls.set("reunion-hist", hist);
-  ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
+  ls.set("reunion-day", {date: today, cat: quoteCat(), ids: items.map(it => it.id)});
   route();
 }
 function drawOne(){
@@ -507,10 +515,10 @@ function drawOne(){
   const hist = ls.get("reunion-hist", {});
   const day = ls.get("reunion-day", {date: today, ids: []});
   const shown = new Set(day.ids);
-  const pool = DATA.reunion.filter(it => it.kind === "quote" && !shown.has(it.id) && !isDeletedQuote(it));
+  const pool = DATA.reunion.filter(it => it.kind === "quote" && inQuoteCat(it) && !shown.has(it.id) && !isDeletedQuote(it));
   if (!pool.length) return;
   const it = pick(pool, Math.random, hist, today, favW);
-  hist[it.id] = today; day.ids.push(it.id);
+  hist[it.id] = today; day.cat = quoteCat(); day.ids.push(it.id);
   ls.set("reunion-hist", hist); ls.set("reunion-day", day);
   route();
 }
@@ -553,8 +561,9 @@ function dailyPick(xs, n, seed){
 function viewToday(){
   const today = jstToday();
   const items = todaysPicks();
-  const unsetN = DATA.reunion.filter(it => it.kind === "quote" && !favOf(it) && !isDeletedQuote(it)).length;
-  let h = `<div class="sec-h" style="margin-top:0"><h2>今日の再会</h2><span class="n">Quote Vault から3つ${unsetN ? `・お気に入り未設定 ${unsetN}件を優先` : ""}</span></div>`;
+  const unsetN = DATA.reunion.filter(it => it.kind === "quote" && inQuoteCat(it) && !favOf(it) && !isDeletedQuote(it)).length;
+  let h = `<div class="sec-h" style="margin-top:0"><h2>今日の再会</h2><span class="n">${esc(quoteCat())} から3つ${unsetN ? `・お気に入り未設定 ${unsetN}件を優先` : ""}</span></div>`;
+  h += `<div class="catrow" role="group" aria-label="分類フィルター">${QUOTE_CATS.map(c => `<button type="button" class="catbtn${c === "名言・引用" ? " main" : ""}" data-qcat="${esc(c)}" aria-pressed="${quoteCat() === c}">${esc(c)}</button>`).join("")}</div>`;
   h += items.map(cardHTML).join("");
   h += `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="more" id="shuffle-quotes" type="button">名言をシャッフル</button><button class="more" id="more" type="button">もう一枚めくる</button></div>`;
   // 用語おさらい（読む＞用語 と同じ選び方）
@@ -1066,6 +1075,8 @@ document.addEventListener("click", e => {
     }
     route(); return;
   }
+  const qc = e.target.closest("[data-qcat]");
+  if (qc){ ls.set("quote-cat", qc.dataset.qcat); ls.set("reunion-day", null); route(); return; }
   if (e.target.id === "shuffle-quotes"){ shuffleQuotes(); return; }
   if (e.target.id === "more"){ drawOne(); return; }
   if (e.target.classList.contains("open-full")){ const qq = e.target.previousElementSibling; qq && qq.classList.remove("clamp"); e.target.remove(); return; }
