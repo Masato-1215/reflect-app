@@ -78,6 +78,8 @@ main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .favrow .fl{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin-right:2px}
 .favbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer;color:var(--muted);letter-spacing:.08em}
 .favbtn[aria-pressed="true"]{background:var(--soon);border-color:var(--soon);color:var(--surface);font-weight:700}
+.delbtn{margin-left:auto;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer;color:var(--muted);letter-spacing:.08em}
+.delbtn:hover{border-color:var(--late);color:var(--late)}
 .more{align-self:center;background:none;border:1px dashed var(--line);border-radius:999px;padding:8px 18px;color:var(--accent);cursor:pointer;font-size:13.5px}
 .more:hover{border-color:var(--accent)}
 .qcard{cursor:pointer;text-align:left;width:100%}
@@ -371,7 +373,7 @@ function paintStatus(){ const el = document.getElementById("load-status"); if (e
 function viewSetup(){
   const c = cfg() || {repo: "Masato-1215/obsidian", token: ""};
   return `<form class="setup" id="setup-form" autocomplete="off">
-    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。アプリで入力したもの（問い・ネタ・種・フレーズ・読了・お気に入り・覚えた）だけを vault の受け口（<code>99_System/reflect-app/inbox</code>）に書き、毎晩 AI が Obsidian と Notion に反映します。</p>
+    <p class="lede" style="margin-top:0">再会帳は、非公開の Obsidian vault を GitHub から直接読んで整えます。アプリで入力したもの（問い・ネタ・種・フレーズ・読了・お気に入り・名言の削除・覚えた）だけを vault の受け口（<code>99_System/reflect-app/inbox</code>）に書き、毎晩 AI が Obsidian と Notion に反映します。</p>
     <div class="card" style="gap:6px"><span class="eyebrow">鍵（トークン）の作り方</span>
       <ol>
         <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub の新しい鍵の画面</a>を開く</li>
@@ -422,6 +424,15 @@ function favOf(it){
   return (it.id in _qfm) ? _qfm[it.id] : (it.fav || "");
 }
 const favW = it => { const f = favOf(it); return f === "★★★" ? 4 : f === "★★☆" ? 2 : f === "★☆☆" ? 1 : 8; };
+// 名言の削除（2026-12-23 まさと指示）：quote-delete を inbox 経由で送り、毎晩 Notion Quote Vault の該当ページ（nid）をゴミ箱へ移して quotes.json からも外す。それまでは端末内の入力を重ねて即時除外する
+let _qdm = null;
+function deletedQuoteIds(){
+  if (_qdm) return _qdm;
+  const m = new Set();
+  for (const e of allEvents()) if (e.type === "quote-delete"){ if (e.id) m.add(e.id); if (e.nid) m.add(e.nid); }
+  return _qdm = m;
+}
+const isDeletedQuote = it => { const m = deletedQuoteIds(); return m.has(it.id) || (it.nid && m.has(it.nid)); };
 const SLOTS = [
   {key:"q1", kinds:["quote"], weight: favW},
   {key:"q2", kinds:["quote"], weight: favW},
@@ -440,7 +451,19 @@ function todaysPicks(){
   const saved = ls.get("reunion-day", null);
   const byId = Object.fromEntries(DATA.reunion.map(it => [it.id, it]));
   if (saved && saved.date === today){
-    const items = saved.ids.map(id => byId[id]).filter(Boolean);
+    const items = saved.ids.map(id => byId[id]).filter(it => it && !isDeletedQuote(it));
+    if (items.length >= Math.min(3, saved.ids.length)) return items;
+    // 削除で減った分は、表示中・削除済みを除いたプールから補う
+    const hist0 = ls.get("reunion-hist", {});
+    while (items.length < 3){
+      const taken = new Set(items.map(it => it.id));
+      const pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id) && !isDeletedQuote(it));
+      if (!pool.length) break;
+      const it = pick(pool, Math.random, hist0, today, favW);
+      hist0[it.id] = today; items.push(it);
+    }
+    ls.set("reunion-hist", hist0);
+    ls.set("reunion-day", {date: today, ids: items.map(it => it.id)});
     if (items.length) return items;
   }
   const hist = ls.get("reunion-hist", {});
@@ -449,7 +472,7 @@ function todaysPicks(){
   const fresh = it => !hist[it.id] || daysBetween(hist[it.id], today) > 45;
   for (const s of SLOTS){
     const taken = new Set(items.map(it => it.id));
-    let pool = DATA.reunion.filter(it => s.kinds.includes(it.kind) && !taken.has(it.id));
+    let pool = DATA.reunion.filter(it => s.kinds.includes(it.kind) && !taken.has(it.id) && !isDeletedQuote(it));
     if (pool.length && !pool.some(fresh)){ const oldest = pool.map(it => hist[it.id] || "").sort()[0]; pool = pool.filter(it => (hist[it.id] || "") <= oldest); }
     if (pool.length) items.push(pick(pool, r, hist, today, s.weight));
   }
@@ -467,8 +490,8 @@ function shuffleQuotes(){
   const items = [];
   for (let i = 0; i < 3; i++){
     const taken = new Set([...shown, ...items.map(it => it.id)]);
-    let pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id));
-    if (!pool.length) pool = DATA.reunion.filter(it => it.kind === "quote" && !items.some(x => x.id === it.id));
+    let pool = DATA.reunion.filter(it => it.kind === "quote" && !taken.has(it.id) && !isDeletedQuote(it));
+    if (!pool.length) pool = DATA.reunion.filter(it => it.kind === "quote" && !items.some(x => x.id === it.id) && !isDeletedQuote(it));
     if (!pool.length) break;
     items.push(pick(pool, Math.random, hist, today, favW));
   }
@@ -483,7 +506,7 @@ function drawOne(){
   const hist = ls.get("reunion-hist", {});
   const day = ls.get("reunion-day", {date: today, ids: []});
   const shown = new Set(day.ids);
-  const pool = DATA.reunion.filter(it => it.kind === "quote" && !shown.has(it.id));
+  const pool = DATA.reunion.filter(it => it.kind === "quote" && !shown.has(it.id) && !isDeletedQuote(it));
   if (!pool.length) return;
   const it = pick(pool, Math.random, hist, today, favW);
   hist[it.id] = today; day.ids.push(it.id);
@@ -500,7 +523,7 @@ function cardHTML(it){
       <p class="quote${long}">${esc(it.text)}</p>${full}
       ${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}
       <div class="src"><span>${esc([it.who, it.src].filter(Boolean).join("『") + (it.who && it.src ? "』" : ""))}</span>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Quote Vault で開く</a>` : ""}</div>
-      <div class="favrow"><span class="fl">お気に入り</span>${favBtns}</div></article>`;
+      <div class="favrow"><span class="fl">お気に入り</span>${favBtns}<button type="button" class="delbtn" data-qdel="${esc(it.id)}" aria-label="この名言を削除">削除</button></div></article>`;
   }
   if (it.kind === "book" || it.kind === "kindle"){
     const label = it.kind === "book" ? "読書メモの引用" : "Kindleで引いた線";
@@ -526,7 +549,7 @@ function dailyPick(xs, n, seed){
 function viewToday(){
   const today = jstToday();
   const items = todaysPicks();
-  const unsetN = DATA.reunion.filter(it => it.kind === "quote" && !favOf(it)).length;
+  const unsetN = DATA.reunion.filter(it => it.kind === "quote" && !favOf(it) && !isDeletedQuote(it)).length;
   let h = `<div class="sec-h" style="margin-top:0"><h2>今日の再会</h2><span class="n">Quote Vault から3つ${unsetN ? `・お気に入り未設定 ${unsetN}件を優先` : ""}</span></div>`;
   h += items.map(cardHTML).join("");
   h += `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="more" id="shuffle-quotes" type="button">名言をシャッフル</button><button class="more" id="more" type="button">もう一枚めくる</button></div>`;
@@ -942,7 +965,7 @@ function viewShelf(){
 const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", phrases:"フレーズ", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", terms:"読む", brain:"読む", setup:"設定"};
 const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", phrases:"write", read:"read", library:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
 function route(){
-  _qfm = null;
+  _qfm = null; _qdm = null;
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|n|seed|phrase|reviews|money)-(\d+)$/);
   const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
@@ -1027,6 +1050,16 @@ document.addEventListener("click", e => {
   if (qf && DATA){
     const it = DATA.reunion.find(x => x.id === qf.dataset.qid);
     if (it) queue({type: "quote-fav", id: it.id, nid: it.nid || "", value: qf.dataset.qfav, text: it.text.slice(0, 80)});
+    route(); return;
+  }
+  const qd = e.target.closest("[data-qdel]");
+  if (qd && DATA){
+    const it = DATA.reunion.find(x => x.id === qd.dataset.qdel);
+    if (it && confirm("この名言を削除しますか？\n\n「" + it.text.slice(0, 60) + (it.text.length > 60 ? "…" : "") + "」\n\n今夜 Quote Vault からも消えます。")){
+      queue({type: "quote-delete", id: it.id, nid: it.nid || "", text: it.text.slice(0, 80)});
+      const day = ls.get("reunion-day", null);
+      if (day && day.ids) ls.set("reunion-day", {...day, ids: day.ids.filter(id => id !== it.id)});
+    }
     route(); return;
   }
   if (e.target.id === "shuffle-quotes"){ shuffleQuotes(); return; }
