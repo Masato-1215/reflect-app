@@ -85,6 +85,9 @@ main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .catbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--muted);letter-spacing:.06em}
 .catbtn.main{font-weight:700;color:var(--accent);border-color:var(--accent)}
 .catbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
+.catpick{border-top:none;padding-top:0}
+.catpickbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--muted);letter-spacing:.06em}
+.catpickbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
 .more{align-self:center;background:none;border:1px dashed var(--line);border-radius:999px;padding:8px 18px;color:var(--accent);cursor:pointer;font-size:13.5px}
 .more:hover{border-color:var(--accent)}
 .qcard{cursor:pointer;text-align:left;width:100%}
@@ -440,8 +443,18 @@ function deletedQuoteIds(){
 const isDeletedQuote = it => { const m = deletedQuoteIds(); return m.has(it.id) || (it.nid && m.has(it.nid)); };
 // 分類フィルター（2026-12-23 まさと指示「再会帳は名言をメインにする」）：既定は名言・引用。全体は選べるが既定にしない
 const QUOTE_CATS = ["名言・引用", "学び", "好きなシーン", "好きな表現", "全体"];
+const QUOTE_CAT_VALUES = QUOTE_CATS.slice(0, 4);
 const quoteCat = () => { const c = ls.get("quote-cat", "名言・引用"); return QUOTE_CATS.includes(c) ? c : "名言・引用"; };
-const inQuoteCat = it => quoteCat() === "全体" || (it.cat || "") === quoteCat();
+// 分類の手動選び直し（2026-12-23 まさと指示）：quote-cat を inbox 経由で送り、毎晩 Notion Quote Vault の「種別」と quotes.json へ反映。それまでは端末内の入力を重ねて即時反映する
+let _qcm = null;
+function catOf(it){
+  if (!_qcm){
+    _qcm = {};
+    for (const e of allEvents()) if (e.type === "quote-cat" && e.id && QUOTE_CAT_VALUES.includes(e.value)) _qcm[e.id] = e.value;
+  }
+  return (it.id in _qcm) ? _qcm[it.id] : (it.cat || "");
+}
+const inQuoteCat = it => quoteCat() === "全体" || catOf(it) === quoteCat();
 const SLOTS = [
   {key:"q1", kinds:["quote"], weight: favW},
   {key:"q2", kinds:["quote"], weight: favW},
@@ -460,9 +473,9 @@ function todaysPicks(){
   const saved = ls.get("reunion-day", null);
   const byId = Object.fromEntries(DATA.reunion.map(it => [it.id, it]));
   if (saved && saved.date === today && (saved.cat || "全体") === quoteCat()){
-    const items = saved.ids.map(id => byId[id]).filter(it => it && !isDeletedQuote(it));
+    const items = saved.ids.map(id => byId[id]).filter(it => it && !isDeletedQuote(it) && inQuoteCat(it));
     if (items.length >= Math.min(3, saved.ids.length)) return items;
-    // 削除で減った分は、表示中・削除済みを除いたプールから補う
+    // 削除・分類変更でフィルターから外れて減った分は、表示中・削除済みを除いたプールから補う
     const hist0 = ls.get("reunion-hist", {});
     while (items.length < 3){
       const taken = new Set(items.map(it => it.id));
@@ -527,15 +540,17 @@ function cardHTML(it){
   const full = it.text.length > 170 ? `<button class="open-full" type="button">全文を読む</button>` : "";
   if (it.kind === "quote"){
     const fav = favOf(it);
-    const cat = it.cat || "";
-    // 種別チップ（2026-12-23 まさと確認済み分類：学び／名言・引用／好きなシーン／好きな表現）。出典は好きなシーンだけ表示し、他の種別は名言と発言者のみ
-    const srcLabel = (cat === "好きなシーン" && it.src) ? [it.who, "『" + it.src + "』"].filter(Boolean).join(" ") : (it.who || "");
+    const cat = catOf(it);
+    // 種別チップ（2026-12-23 まさと確認済み分類：学び／名言・引用／好きなシーン／好きな表現）。出典は種別にかかわらず常時明記（2026-12-23 まさと指示）。src が空なら発言者のみ、両方空なら空欄
+    const srcLabel = [it.who, it.src ? "『" + it.src + "』" : ""].filter(Boolean).join(" ");
     const favBtns = ["★☆☆","★★☆","★★★"].map(v => `<button type="button" class="favbtn" data-qfav="${v}" data-qid="${esc(it.id)}" aria-pressed="${fav === v}" aria-label="お気に入り ${v}">${v}</button>`).join("");
+    const catBtns = QUOTE_CAT_VALUES.map(v => `<button type="button" class="catpickbtn" data-qcatset="${esc(v)}" data-qid="${esc(it.id)}" aria-pressed="${cat === v}" aria-label="分類を${esc(v)}にする">${esc(v)}</button>`).join("");
     return `<article class="card"><div class="kind"><span class="chip">残した言葉</span>${cat ? `<span class="chip cat">${esc(cat)}</span>` : ""}${fav ? `<span class="chip plain">${esc(fav)}</span>` : `<span class="chip soon">お気に入り未設定</span>`}</div>
       <p class="quote${long}">${esc(it.text)}</p>${full}
       ${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}
       <div class="src"><span>${esc(srcLabel)}</span>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Quote Vault で開く</a>` : ""}</div>
-      <div class="favrow"><span class="fl">お気に入り</span>${favBtns}<button type="button" class="delbtn" data-qdel="${esc(it.id)}" aria-label="この名言を削除">削除</button></div></article>`;
+      <div class="favrow"><span class="fl">お気に入り</span>${favBtns}<button type="button" class="delbtn" data-qdel="${esc(it.id)}" aria-label="この名言を削除">削除</button></div>
+      <div class="favrow catpick" role="group" aria-label="分類を選び直す"><span class="fl">分類</span>${catBtns}</div></article>`;
   }
   if (it.kind === "book" || it.kind === "kindle"){
     const label = it.kind === "book" ? "読書メモの引用" : "Kindleで引いた線";
@@ -978,7 +993,7 @@ function viewShelf(){
 const TITLES = {today:"今日", write:"書く", read:"読む", shelf:"棚", questions:"問い", neta:"ネタ帳", seeds:"種", phrases:"フレーズ", tasks:"残っているタスク", reviews:"週次レビュー", money:"投資レポート", library:"読む", terms:"読む", brain:"読む", setup:"設定"};
 const TAB_OF = {today:"today", write:"write", questions:"write", neta:"write", seeds:"write", phrases:"write", read:"read", library:"read", terms:"read", brain:"read", shelf:"shelf", tasks:"shelf", reviews:"shelf", money:"shelf", setup:"shelf"};
 function route(){
-  _qfm = null; _qdm = null;
+  _qfm = null; _qdm = null; _qcm = null;
   const hash = (location.hash || "#today").slice(1);
   const m = hash.match(/^(q|n|seed|phrase|reviews|money)-(\d+)$/);
   const nm = hash.match(/^(t|b)-([0-9a-f]{32})$/);
@@ -1069,10 +1084,17 @@ document.addEventListener("click", e => {
   if (qd && DATA){
     const it = DATA.reunion.find(x => x.id === qd.dataset.qdel);
     if (it && confirm("この名言を削除しますか？\n\n「" + it.text.slice(0, 60) + (it.text.length > 60 ? "…" : "") + "」\n\n今夜 Quote Vault からも消えます。")){
+      // reunion-day からは外さない。todaysPicks が削除済みを除いて不足分を補充する
       queue({type: "quote-delete", id: it.id, nid: it.nid || "", text: it.text.slice(0, 80)});
-      const day = ls.get("reunion-day", null);
-      if (day && day.ids) ls.set("reunion-day", {...day, ids: day.ids.filter(id => id !== it.id)});
     }
+    route(); return;
+  }
+  const qcs = e.target.closest("[data-qcatset]");
+  if (qcs && DATA){
+    const it = DATA.reunion.find(x => x.id === qcs.dataset.qid);
+    // 同じ分類なら何も送らない。変えた結果フィルターから外れるカードは todaysPicks が除いて補充する
+    if (it && catOf(it) !== qcs.dataset.qcatset)
+      queue({type: "quote-cat", id: it.id, nid: it.nid || "", value: qcs.dataset.qcatset, text: it.text.slice(0, 80)});
     route(); return;
   }
   const qc = e.target.closest("[data-qcat]");
