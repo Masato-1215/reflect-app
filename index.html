@@ -703,8 +703,18 @@ function thoughtForm(q){
 /* ---------- ネタ帳 ---------- */
 let nKind = "", nQ = "";
 const NETA_KINDS = ["面白い話", "ネタ"];
+// ネタの修正（2027-01-01 まさと指示）：neta-edit を inbox 経由で送り、毎晩 06_Thoughts/Neta のノートへ反映。それまでは端末内の入力を重ねて即時反映する
+let nEdit = null;  // 修正中のネタ {file, kind, title, text, use}
+function netaList(){
+  const m = {};
+  for (const e of allEvents()) if (e.type === "neta-edit" && e.note) m[e.note] = e;
+  return (DATA.neta || []).map((n, i) => {
+    const e = n.file && m[n.file];
+    return e ? {...n, i, ...Vault.netaPreview(e), now: {kind: e.kind, text: e.text, use: e.use}} : {...n, i, now: n.raw};
+  });
+}
 function viewNeta(){
-  const all = (DATA.neta || []).map((n, i) => ({...n, i}));
+  const all = netaList();
   const base = all.filter(n => hits(nQ, n.title, n.text, n.use, n.kind));
   const shown = byDate(base).filter(n => !nKind || n.kind === nKind);
   const pend = allEvents().filter(e => e.type === "neta");
@@ -725,11 +735,25 @@ function viewNeta(){
   return h;
 }
 function viewNetaOne(i){
-  const n = (DATA.neta || [])[i];
+  const n = netaList()[i];
   if (!n) return viewNeta();
+  if (nEdit && nEdit.file === n.file) return netaEditForm(i);
   return `<div class="reader"><button class="back" type="button" data-back="neta">‹ ネタ帳</button>
     <div class="kind" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">${esc(n.kind)}</span>${n.d ? `<span class="chip plain">${esc(fmtDate(n.d))}</span>` : ""}</div>
-    <h1 class="rtitle">${esc(n.title)}</h1><div class="md">${md(n.md)}</div></div>`;
+    <h1 class="rtitle">${esc(n.title)}</h1><div class="md">${md(n.md)}</div>${n.now ? `<button class="btn ghost" type="button" data-nedit="${i}" style="margin-top:16px">修正する</button>` : ""}</div>`;
+}
+function netaEditForm(i){
+  const d = nEdit;
+  return `<div class="reader"><button class="back" type="button" data-back="neta">‹ ネタ帳</button>
+    <form class="card compose" id="ne-form-${i}" data-nefile="${esc(d.file)}" autocomplete="off" style="margin-top:10px">
+    <label for="ne-text">ネタを修正する</label>
+    <div class="filters" role="radiogroup" aria-label="種類">${NETA_KINDS.map(k => `<label class="kindopt"><input type="radio" name="kind" value="${k}"${d.kind === k ? " checked" : ""}><span>${k}</span></label>`).join("")}</div>
+    <input type="text" name="title" class="ntitle" placeholder="タイトル" aria-label="タイトル" value="${esc(d.title)}" required>
+    <textarea id="ne-text" name="text" rows="6" placeholder="どんな話？" required>\n${esc(d.text)}</textarea>
+    <label for="ne-use">どこで使えそう？（書かなくてもいい）</label>
+    <textarea id="ne-use" name="use" rows="2" placeholder="飲み会、スピーチの導入など">\n${esc(d.use)}</textarea>
+    <p class="hint">夜中に Obsidian のネタ帳に反映されます</p>
+    <div class="row2"><button class="btn ghost" type="button" data-necancel>やめる</button><button class="btn" type="submit">残す</button></div></form></div>`;
 }
 
 /* ---------- アイデアの種 ---------- */
@@ -1064,6 +1088,13 @@ document.addEventListener("click", e => {
   if (bf){ bFilter = bf.dataset.bf; route(); return; }
   const nk = e.target.closest("[data-nk]");
   if (nk){ nKind = nk.dataset.nk; route(); return; }
+  const ne = e.target.closest("[data-nedit]");
+  if (ne && DATA){
+    const n = netaList()[+ne.dataset.nedit];
+    if (n && n.now) nEdit = {file: n.file, title: n.title, ...n.now};
+    route(); return;
+  }
+  if (e.target.closest("[data-necancel]")){ nEdit = null; route(); return; }
   const seg = e.target.closest("[data-seg]");
   if (seg){ libSeg = seg.dataset.seg; try { localStorage.setItem("saikai-libseg", libSeg); } catch (err) {} route(); return; }
   const wseg = e.target.closest("[data-wseg]");
@@ -1129,6 +1160,11 @@ const onSearch = e => {
   if (el){ el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {} }
 };
 document.addEventListener("input", onSearch);
+// 修正中の文は、途中で画面が描き直されても残るように控えておく
+document.addEventListener("input", e => {
+  const f = e.target.form;
+  if (nEdit && f && f.dataset.nefile === nEdit.file) nEdit[e.target.name] = e.target.value;
+});
 document.addEventListener("compositionend", onSearch);
 document.addEventListener("change", e => {
   if (e.target.id === "t-field"){ tField = e.target.value; route(); }
@@ -1147,6 +1183,16 @@ document.addEventListener("submit", e => {
     e.preventDefault();
     const f = e.target, text = f.text.value.trim();
     if (text){ queue({type: "neta", kind: f.kind.value || "面白い話", title: f.title.value.trim(), text, use: f.use.value.trim()}); f.reset(); route(); }
+    return;
+  }
+  if (e.target.dataset.nefile){
+    e.preventDefault();
+    const f = e.target, n = netaList().find(x => x.file === f.dataset.nefile);
+    const v = {kind: f.kind.value, title: f.title.value.trim(), text: f.text.value.trim(), use: f.use.value.trim()};
+    if (!n || !v.title || !v.text) return;
+    // 同じ内容なら何も送らない。base は vault にある今の内容（夜に、Obsidian 側でも直されていないか確かめるため）
+    if (v.title !== n.title || ["kind", "text", "use"].some(k => v[k] !== n.now[k])) queue({type: "neta-edit", note: n.file, ...v, base: n.raw});
+    nEdit = null; route(); window.scrollTo(0, 0);
     return;
   }
   if (e.target.id === "s-form"){
