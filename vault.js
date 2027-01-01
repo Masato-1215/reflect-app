@@ -147,8 +147,19 @@
       const story = sec(body, "話").trim() || body.replace(/^# .*\n/, "").trim();
       return { title: stem(p), kind: str(fm.kind) || "面白い話", d: str(fm.created).slice(0, 10),
         text: plain(story).slice(0, 160), use: plain(sec(body, "どこで使えそうか")),
-        md: mdClean(body.replace(/^# .*\n/, ""), qtitles) };
+        md: mdClean(body.replace(/^# .*\n/, ""), qtitles), file: stem(p), raw: netaRaw(body, str(fm.kind)) };
     }).filter(Boolean);
+  }
+  // 修正の入力欄に出す、ノートそのままの文。夜の反映（vault の inbox.py の neta_fields）と同じ読み方にする
+  function netaRaw(body, kind) {
+    const ss = sections(body), find = n => ss.slice(1).find(([h]) => h.startsWith(n));
+    const talk = find("話"), use = find("どこで使えそうか");
+    return { kind: kind || "面白い話", text: (talk ? talk[1] : ss[0][1].replace(/^\s*# .*\n?/, "")).trim(), use: use ? use[1].trim() : "" };
+  }
+  // 修正した内容を、夜に反映されるまでの間に見せる形にする
+  function netaPreview(ev) {
+    return { kind: ev.kind, title: ev.title, text: plain(ev.text).slice(0, 160), use: plain(ev.use),
+      md: mdClean("## 話\n" + ev.text + "\n\n## どこで使えそうか\n" + ev.use, new Set()) };
   }
 
   /* ---------- アイデアの種（07_Writing/1_Ideas） ---------- */
@@ -351,5 +362,5 @@
     if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; }
     return r.json();
   }
-  global.Vault = { load, build, checkAccess, blob, putFile, todayJST, daysBetween, addDays };
+  global.Vault = { load, build, checkAccess, blob, putFile, netaPreview, todayJST, daysBetween, addDays };
 })(window);
